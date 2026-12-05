@@ -17,19 +17,19 @@ Performance
 
 Known Bugs
 ----------
--# CircularBuffer.Grow()
-   - Handle fragment at end of buffer : _end < _beg
 
 
 Features To Add
 ---------------
+-# Rename to libMDDirect
+
 -# Ability to query rtEdgeChanStats (Arkadiusz from Liam's group) 
 
 -# Move SplineMaker / apps/Options into quant
 
 -# Surface.hpp
--# rtFld_vector : AddVector( string[] )
-*/
+
+ */
 
 /**
  * \mainpage librtEdge API Reference Manual
@@ -45,6 +45,26 @@ Features To Add
  * Chartable Time-Series | ChartDb | Snap chartable time-series historical data
  *
  * ## Change Log
+ *
+ *
+ * ### Build 80 26-12-xx
+ *
+ * -# TODO - Rename to libMDDirect
+ *    - Python already done ...
+ *    - namespace MDD in C/C++
+ *
+ * -# TODO - DMAL1Cache:
+ *    - DMAData, DMA_Context, etc.
+ *
+ * -# TREPBridge core : ~Pump : Do not delete the (one) Socket
+ *    #6  RTEDGE_PRIVATE::Socket::~Socket at Internal/src/Socket.cpp:167
+ *    #7  RTEDGE_PRIVATE::Socket::~Socket at Internal/src/Socket.cpp:173
+ *    #8  RTEDGE_PRIVATE::Pump::~Pump at Internal/src/Pump.cpp:79
+ *    #9  RTEDGE_PRIVATE::Thread::~Thread at Internal/src/Thread.cpp:59
+ *    #10 RTEDGE_PRIVATE::Socket::~Socket at Internal/src/Socket.cpp:169
+ *    #11 RTEDGE_PRIVATE::PubChannel::~PubChannel at Internal/src/PubChannel.cpp:87
+ *    #12 RTEDGE_PRIVATE::PubChannel::~PubChannel at Internal/src/PubChannel.cpp:99
+ *    #13 rtEdge_PubDestroy (cxt=7) at Internal/src/EDG_API.cpp:741
  *
  *
  * ### Build 79 26-06-11

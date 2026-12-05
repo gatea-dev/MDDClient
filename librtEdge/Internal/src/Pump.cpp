@@ -13,10 +13,12 @@
 *     17 OCT 2023 jcs  Build 65: poll() only; WIN64 working
 *     13 NOV 2023 jcs  Build 66: RTEDGE_PRIVATE::EventPump
 *     22 DEC 2024 jcs  Build 74: Socket.ConnCbk()
+*      3 DEC 2026 jcs  Build 80: Recursive ~Socket in ~Pump
 *
-*  (c) 1994-2024, Gatea Ltd.
+*  (c) 1994-2026, Gatea Ltd.
 ******************************************************************************/
 #include <EDG_Internal.h>
+#include <algorithm>
 
 #ifdef _WIN64
 #define _SetWindowLong SetWindowLongPtr
@@ -74,9 +76,21 @@ Pump::Pump() :
 Pump::~Pump()
 {
    Locker            lck( _mtx );
+#ifdef OBSOLETE_THIS_CORES_AND_WE_ONLY_HAVE_ONE_SOCKET_PER_PUMP
+   SoxFD            &v = _dels;
    Sockets::iterator it;
+   Socket           *s;
+   bool              bd;
+   int               fd;
 
-   for ( it=_sox.begin(); it!=_sox.end(); delete (*it).second, it++ );
+   for ( it=_sox.begin(); it!=_sox.end(); it++ ) {
+      fd = (*it).first;
+      s  = (*it).second;
+      bd = ( std::find( v.begin(), v.end(), fd ) != v.end() );
+      if ( !bd )
+         delete s;
+   }
+#endif // OBSOLETE_THIS_CORES_AND_WE_ONLY_HAVE_ONE_SOCKET_PER_PUMP
    _sox.clear();
    delete _pollMap;
 }

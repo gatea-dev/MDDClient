@@ -28,8 +28,9 @@
 *      9 SEP 2024 jcs  Build 73: LVCStatMon.hpp
 *      7 NOV 2024 jcs  Build 74: ioctl_setRawLog
 *     19 FEB 2025 jcs  Build 75: rtEdge_ClockNs()
+*      5 DEC 2026 jcs  Build 80: DMA
 *
-*  (c) 1994-2025, Gatea Ltd.
+*  (c) 1994-2026, Gatea Ltd.
 ******************************************************************************/
 
 /**
@@ -43,6 +44,7 @@
  * Publish | rtEdgeCache3 | Publish real-time data
  * Tick-by-Tick | gateaRecorder | Pull out every recorded message for a day
  * Bulk Snapshot | LVC | Bulk snapshot (5000 tickers in under 1 millisecond)
+ * Direct Exchange | DMAL1Cache | Bulk snapshot (5000 tickers in under 1 ms)
  * Chartable Time-Series | ChartDb | Snap chartable time-series historical data
  */
 
@@ -99,6 +101,8 @@ _CPP_BEGIN
 typedef long rtEdge_Context;
 /** \brief The context number of an opened view to a Last Value Cache */
 typedef long LVC_Context;
+/** \brief The context number of an opened view to a DMAL1Cache */
+typedef long DMAL1_Context;
 /** \brief The context number of an opened view to a ChartDB process */
 typedef long CDB_Context;
 /** \brief The context number of an initialized Cockpit chanel */
@@ -898,6 +902,75 @@ typedef struct {
    /** \brief 1 if binary LVC file; 0 if MF (ASCII Field List) */
    char     _bBinary;
 } LVCDataAll;
+
+
+/*******
+ * DMA *
+ *******/
+
+#pragma pack (push, 1)              // Byte Alignment
+
+typedef struct
+{
+   /** \brief Price */
+   double    _Price;
+   /** \brief Quantity */
+   double    _Size;
+   /** \brief Update time in nanos since Epoch */
+   u_int64_t _TimeNs;
+
+} DMAPrcLvl;
+
+#pragma pack(pop)
+
+/**
+ * \struct DMAData
+ * \brief Current (volatile) data for a single ticker from the DMAL1Cache
+ * (Direct Exchange) returned from DMAL1_View()
+ */
+typedef struct {
+   /** \brief DB record Input Channel Name(e.g., OPRA1, UQDF1) */
+   const char *_pChan;
+   /** \brief DB record Ticker name (e.g., EUR CURNCY or CSCO.OQ */
+   const char *_pTkr;
+   /** \brief Time when DB record was created in nanos since Epoch */
+   u_int64_t   _tCreate;
+   /** \brief DB record age - Time of last update */
+   double      _dAge;
+   /** \brief Number of updates received */
+   int         _nUpd;
+   /** \brief Number of quote updates received */
+   int         _nQte;
+   /** \brief Number of trade updates received */
+   int         _nTrd;
+   /** \brief Last Trade */
+   DMAPrcLvl   _Last;
+   /** \brief Bid */
+   DMAPrcLvl   _Bid;
+   /** \brief Ask */
+   DMAPrcLvl   _Ask;
+   /** \brief Total Volume */
+   u_int64_t   _AcVol;
+   /** \brief Total Transactional Value */
+   double      _Turnover;
+   /** \brief Time required to snap */
+   double      _dSnap;
+} DMAData;
+
+/**
+ * \struct DMADataAll
+ * \brief Current (volatile) data for a ALL tickers from the Last Value
+ * Cache returned from DMAL1_ViewAll() or DMAL1_SnapAll() and freed via
+ * DMAL1_FreeAll().
+ */
+typedef struct {
+   /** \brief List of all DB record data; List size = _nTkr */
+   DMAData *_tkrs;
+   /** \brief List size of _tkrs */
+   int      _nTkr;
+   /** \brief Time required to snap entire DB into _tkrs */
+   double   _dSnap;
+} DMADataAll;
 
 
 /**********************
@@ -1900,6 +1973,52 @@ void LVC_FreeAll( LVCDataAll *data );
  * \param cxt - LVC Context from LVC_Initialize()
  */
 void LVC_Destroy( LVC_Context cxt );
+
+/*************************
+ * Snapshot - DMAL1Cache * 
+ *************************/
+/**
+ * \brief Initialize the view on the DMAL1Cache
+ *
+ * \param pFile - DMAL1Cache filename
+ * \return Initialized context for DMAL1_ViewAll(), DMAL1_View(), etc.
+ */
+DMAL1_Context DMAL1_Initialize( const char *pFile );
+
+/**
+ * \brief Query the DMAL1Cache for current (volatile) values for a single 
+ * ( Channel, Ticker ) record.
+ *
+ * \param cxt - DMA Context from DMAL1_Initialize()
+ * \param chan - Channel name 
+ * \param tkr - Ticker name; Comma-separated for multiple tickers
+ * \return Current cached values in an DMAData struct
+ */
+DMAData DMAL1_View( DMAL1_Context cxt, const char *chan, const char *tkr );
+
+/**
+ * \brief Query the DMAL1Cache for current (volatile) values of the entire database.
+ *
+ * -# Call DMAL1_FreeAll() when done with the data
+ *
+ * \param cxt - DMA Context from DMAL1_Initialize()
+ * \return Current cached values of complete DB in DMADataAll struct
+ */
+DMADataAll DMAL1_ViewAll( DMAL1_Context cxt );
+
+/**
+ * \brief Release resources associated with last call to DMAL1_ViewAll()
+ *
+ * \param data - DMADataAll struct returned from call to DMAL1_ViewAll()
+ */
+void DMAL1_FreeAll( DMADataAll *data );
+
+/**
+ * \brief Destroy view on DMAL1Cache
+ *
+ * \param cxt - DMA Context from DMAL1_Initialize()
+ */
+void DMAL1_Destroy( DMAL1_Context cxt );
 
 
 /**********************

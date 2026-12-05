@@ -2355,7 +2355,7 @@ breakpoint();
 //////////////////////////
 // main()
 //////////////////////////
-int main( int argc, char **argv )
+int main_benop( int argc, char **argv )
 {
    double xx[8] = { 1,3,6,12,24,36,60,120 };
    double yy[8] = { 3.655, 3.696, 3.744, 3.799, 3.996, 4.020, 4.114, 4.451 };
@@ -2370,7 +2370,7 @@ int main( int argc, char **argv )
    return 0;
 }
 
-int main_benop( int argc, char **argv )
+int main( int argc, char **argv )
 {
    XmlParser x;
    XmlElem  *xs;

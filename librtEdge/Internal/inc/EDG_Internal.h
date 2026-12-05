@@ -30,8 +30,9 @@
 *     24 OCT 2022 jcs  Build 58: No extern "C" wrapping librtEdge.h : Cockpit.hpp
 *     12 JAN 2024 jcs  Build 67: Buffer.h; TapeHeader.h
 *     26 JUN 2024 jcs  Build 72: FIDs / FIDSet
+*      5 DEC 2026 jcs  Build 80: DMAL1Db
 *
-*  (c) 1994-2024, Gatea Ltd.
+*  (c) 1994-2026, Gatea Ltd.
 ******************************************************************************/
 #ifndef __EDGLIB_INTERNAL_H
 #define __EDGLIB_INTERNAL_H
@@ -262,6 +263,7 @@ typedef hash_set<string>        StringSet;
 #include <EDG_GLmd5.h>
 #include <EDG_GLchtDb.h>
 #include <EDG_GLlvcDb.h>
+#include <DMAL1Db.h>
 #include <Socket.h>
 #include <Pump.h>
 #include <Thread.h>

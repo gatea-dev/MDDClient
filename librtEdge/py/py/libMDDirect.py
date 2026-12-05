@@ -41,6 +41,7 @@ import gc, math, os, sys, time, threading
 import mmap, struct
 
 _UNDEF = 'Undefined'
+_K     = 1024
 
 def Log( msg ):
    sys.stdout.write( msg + '\n' )
@@ -64,7 +65,96 @@ except:
             sys.exit()
 pass
 
+## Support Functions
+
+###########################
+# Pull 64-bit double from offset 
+#
+# @param mm : mmap.mmap object
+# @param off : Offset in bytes
+# @return [ newOffset, double ]
+###########################
+def _GetDbl( mm, off ):
+   dSz = struct.calcsize( 'd' )
+   return [ off+dSz, struct.unpack( 'd', mm[off:off+dSz] )[0] ]
+
+###########################
+# Pull long int from offset : 32-bit on WIN32; 64-bit on Linux 
+#
+# @param mm : mmap.mmap object
+# @param off : Offset in bytes
+# @return [ newOffset, long ]
+###########################
+def _GetLong( mm, off ):
+   bWin = ( os.name == 'nt' )
+   if bWin: rc = _GetInt32( mm, off )
+   else:    rc = _GetInt64( mm, off )
+   return rc
+
+###########################
+# Pull 64-bit int from offset 
+#
+# @param mm : mmap.mmap object
+# @param off : Offset in bytes
+# @return [ newOffset, int64 ]
+###########################
+def _GetInt64( mm, off ):
+   qSz = struct.calcsize( 'q' )
+   return [ off+qSz, struct.unpack( 'q', mm[off:off+qSz] )[0] ]
+
+###########################
+# Pull 32-bit int from offset 
+#
+# @param mm : mmap.mmap object
+# @param off : Offset in bytes
+# @return [ newOffset, int32 ]
+###########################
+def _GetInt32( mm, off ):
+   iSz = struct.calcsize( 'i' )
+   return [ off+iSz, struct.unpack( 'i', mm[off:off+iSz] )[0] ]
+
+###########################
+# Pull time as ( int32 tSec, int32 tMicro ) from offset; Return UnixTime
+#
+# @param mm : mmap.mmap object
+# @param off : Offset in bytes
+# @return [ newOffset, tUnix ]
+###########################
+def _GetUnixTime( mm, off ):
+   ( off, tSec )  = _GetInt32( mm, off )
+   ( off, tMike ) = _GetInt32( mm, off )
+   tUnix  = tMike / 1000000.0
+   tUnix += tSec
+   return [ off, tUnix ]
+
+###########################
+# Pull string from offset, trimming whitespace / nulls
+#
+# @param mm : mmap.mmap object
+# @param off : Offset in bytes
+# @param maxSz : Max Size of String
+# @return [ newOffset, string ]
+###########################
+def _GetStr( mm, off, maxSz ):
+   rc = mm[off:off+maxSz].decode( 'utf-8' ).strip( '\x00' + ' ' )
+   return [ off+maxSz, rc.split( '\x00' )[0] ]
+
+###############################
+# Return string-ified time as YYYY-MM-DD HH:MM:SS.uuuuuu
+#
+# @param t - Unix Time; Use now if None (default)
+# @return string-ified time as YYYY-MM-DD HH:MM:SS.uuuuuu
+###############################
+def DateTimeUs( t=None ):
+   if not t: t = time.time()
+   l   = time.localtime( t )
+   tUs = int( math.fmod( t * 1000000, 1000000 ) )
+   return "%04d-%02d-%02d %02d:%02d:%02d.%06d" % \
+          ( l.tm_year, l.tm_mon, l.tm_mday, \
+            l.tm_hour, l.tm_min, l.tm_sec, tUs )
+
 ## \endcond
+
 
 ## @ifnot PYRT_BUILD
 ## @mainpage
@@ -176,6 +266,346 @@ def IsWindows():
 ## \cond
 ######################################
 #                                    #
+#        E d g S t a t s H d r       #
+#                                    #
+######################################
+## @class EdgStatsHdr
+#
+# Edge3 Stats Header
+#
+# Member | Size | Type | Description
+# --- | --- | --- | ---
+# version | 4 | int32 | Version Number
+# fileSiz | 4 | int32 | File Size
+# tStart | 8 | Unix Time | Start Time
+# exe | _K | str | Executable Name
+# build | _K | str | Build Number
+# nSnk | 4 | int | Number of Subscription Channels
+# nSrc | 4 | int | Number of Publication Channels
+# _mm | n/a | mmap.mmap | mmap object
+# _off | n/a | int32 | Beginning offset
+# _sz | n/a | int32 | sizeof( EdgChanStats )
+#
+class EdgStatsHdr:
+   ###########################
+   # Constructor
+   #
+   # @param mm - mmap.mmap object
+   ###########################
+   def __init__( self, mm ):
+      self.version = 0
+      self.fileSiz = 0
+      self.tStart  = 0.0
+      self.exe     = None
+      self.build   = None
+      self.nSnk    = 0
+      self.nSrc    = 0
+      self._mm     = mm
+      self._off    = 0
+      self._sz     = self.Snap() - self._off
+
+   """ ############## Operations ############## """
+
+   ###########################
+   # Return Size 
+   #
+   # @return Size
+   ###########################
+   def Size( self ):
+      return self._sz
+
+   ###########################
+   # Snap 
+   #
+   # @return New offset
+   ###########################
+   def Snap( self ):
+      mm                    = self._mm
+      off                   = self._off
+      ( off, self.version ) = _GetInt32( mm, off )
+      ( off, self.fileSiz ) = _GetInt32( mm, off )
+      ( off, self.tStart )  = _GetUnixTime( mm, off )
+      ( off, self.exe )     = _GetStr( mm, off, _K )
+      ( off, self.build )   = _GetStr( mm, off, _K )
+      ( off, self.nSnk )    = _GetInt32( mm, off )
+      ( off, self.nSrc )    = _GetInt32( mm, off )
+      return off
+
+   ###########################
+   # Dump Values to List
+   #
+   # @param bCSV : True to dump as CSV
+   # @return Snapped Valued
+   ###########################
+   def Dump( self, bCSV=False ):
+      if bCSV:
+         vdb = [ str( self.version ),
+                 str( self.fileSiz ),
+                 DateTimeUs( self.tStart ),
+                 str( self.exe ),
+                 str( self.build ),
+                 str( self.nSnk ),
+                 str( self.nSrc ),
+               ]
+         rc = ','.join( vdb )
+      else:
+         vdb = [ f'version = {self.version}',
+                 f'fileSiz = {self.fileSiz}',
+                 f'tStart  = ' + DateTimeUs( self.tStart ),
+                 f'exe     = {self.exe}',
+                 f'build   = {self.build}',
+                 f'nSnk    = {self.nSnk}',
+                 f'nSrc    = {self.nSrc}',
+               ]
+         rc = '\n'.join( vdb )
+      return rc
+
+## \endcond
+
+""" class EdgStatsHdr """
+
+
+## \cond
+######################################
+#                                    #
+#       E d g C h a n S t a t s      #
+#                                    #
+######################################
+## @class EdgChanStats
+#
+# Edge3 Channel Stats
+#
+# Member | Size | Type | Description
+# --- | --- | --- | ---
+# nMsg | 8 | int64 | Number Msgs
+# nByte | 8 | int64 | Number Bytes
+# tMsg | 8 | Unix Time | Last Msg Time
+# nOpen | 4 | int32 | Number of OPEN msgs
+# nClose | 4 | int32 | Number of CLOSE msgs
+# nImg | 4 | int32 | Number of IMAGE msgs
+# nUpd | 4 | int32 | Number of UPDATE msgs
+# nDead | 4 | int32 | Number of DEAD msgs
+# nInsAck | 4 | int32 | Number of Insert ACK msgs (DEPRECATED)
+# nInsNak | 4 | int32 | Number of Insert NAK msgs (DEPRECATED)
+# tLastConn | 4 | int32 | Unix Time of last Connection
+# tLastDisco | 4 | int32 | Unix Time of last disconnect
+# numConn | 4 | int32 | Number of connection attempts
+# iVal[20] | 4 | int32[] | Array of 20 integers; Channel-dependent
+# dVal[20] | 8 | double[] | Array of 20 doubles; Channel-dependent
+# objname | 200 | string | Channel Name
+# dstConn | 200 | string | Peer host:port
+# numRec | n/a | int | Number of records (from iVal[18])
+# bUp | 1 | bool | True if UP
+# pad | 7 | char | Padding - Not used
+# _mm | n/a | mmap.mmap | mmap object
+# _off | n/a | int32 | Beginning offset
+# _sz | n/a | int32 | sizeof( EdgChanStats )
+#
+class EdgChanStats:
+   ###########################
+   # Constructor
+   #
+   # @param mm - mmap.mmap object
+   # @param off - Starting Offset in mm
+   ###########################
+   def __init__( self, mm, off ):
+      self.nMsg       = 0
+      self.nByte      = 0
+      self.tMsg       = 0
+      self.nOpen      = 0
+      self.nClose     = 0
+      self.nImg       = 0
+      self.nUpd       = 0
+      self.nDead      = 0
+      self.nInsAck    = 0
+      self.nInsNak    = 0
+      self.tLastConn  = 0
+      self.tLastDisco = 0
+      self.numConn    = 0
+      self.iVal       = [ 0 ] * 20
+      self.dVal       = [ 0.0 ] * 20
+      self.objname    = ''
+      self.dstConn    = ''
+      self.numRec     = 0
+      self.bUp        = False
+      self.pad        = ''
+      self._mm        = mm
+      self._off       = off
+      self._sz        = self.Snap() - self._off
+
+   """ ############## Operations ############## """
+
+   ###########################
+   # Return Size 
+   #
+   # @return Size
+   ###########################
+   def Size( self ):
+      return self._sz
+
+   ###########################
+   # Snap 
+   #
+   # @return New Offset
+   ###########################
+   def Snap( self ):
+      mm                       = self._mm
+      off                      = self._off
+      ( off, self.nMsg )       = _GetInt64( mm, off )
+      ( off, self.nByte )      = _GetInt64( mm, off )
+      ( off, self.tMsg )       = _GetUnixTime( mm, off )
+      ( off, self.nOpen )      = _GetInt32( mm, off )
+      ( off, self.nClose )     = _GetInt32( mm, off )
+      ( off, self.nImg )       = _GetInt32( mm, off )
+      ( off, self.nUpd )       = _GetInt32( mm, off )
+      ( off, self.nDead )      = _GetInt32( mm, off )
+      ( off, self.nInsAck )    = _GetInt32( mm, off )
+      ( off, self.nInsNak )    = _GetInt32( mm, off )
+      ( off, self.tLastConn )  = _GetInt32( mm, off )
+      ( off, self.tLastDisco ) = _GetInt32( mm, off )
+      ( off, self.numConn )    = _GetInt32( mm, off )
+      for i in range( 20 ):
+         ( off, self.iVal[i] ) = _GetLong( mm, off )
+      for i in range( 20 ):
+         ( off, self.dVal[i] ) = _GetDbl( mm, off )
+      ( off, self.objname )    = _GetStr( mm, off, 200 )
+      ( off, self.dstConn )    = _GetStr( mm, off, 200 )
+      ( off, bUp )             = _GetStr( mm, off, 1 )
+      self.numRec              = self.iVal[18]
+      self.bUp                 = ( bUp == '\x01' )
+      ( off, self.pad )        = _GetStr( mm, off, 7 )
+      return off
+
+   ###########################
+   # Dump Values to List
+   #
+   # @param bCSV : True to dump as CSV
+   # @return Snapped Valued
+   ###########################
+   def Dump( self, bCSV=False ):
+      if bCSV:
+         vdb = [ str( self.nMsg ),
+                 str( self.nByte ),
+                 DateTimeUs( self.tMsg ),
+                 str( self.nOpen ),
+                 str( self.nClose ),
+                 str( self.nImg ),
+                 str( self.nUpd ),
+                 str( self.nDead ),
+                 DateTimeUs( self.tLastConn ),
+                 DateTimeUs( self.tLastDisco ),
+                 str( self.numConn ),
+                 str( self.iVal ).replace( ',', '' ),
+                 str( self.dVal ).replace( ',', '' ),
+                 str( self.objname ),
+                 str( self.dstConn ),
+               ]
+         rc = ','.join( vdb )
+      else:
+         vdb = [ f'nMsg       = {self.nMsg}',
+                 f'nByte      = {self.nByte}',
+                 f'tMsg       = ' + DateTimeUs( self.tMsg ),
+                 f'nOpen      = {self.nOpen}',
+                 f'nClose     = {self.nClose}',
+                 f'nImg       = {self.nImg}',
+                 f'nUpd       = {self.nUpd}',
+                 f'nDead      = {self.nDead}',
+                 f'tLastConn  = ' + DateTimeUs( self.tLastConn ),
+                 f'tLastDisco = ' + DateTimeUs( self.tLastDisco ),
+                 f'iVal       = {self.iVal}',
+##                 f'dVal       = {self.dVal}',
+                 f'objname    = {self.objname}',
+                 f'dstConn    = {self.dstConn}',
+               ]
+         rc = '\n'.join( vdb )
+      return rc
+
+## \endcond
+
+""" class EdgChanStats """
+
+## \cond
+######################################
+#                                    #
+#       E d g P u m p S t a t s      #
+#                                    #
+######################################
+## \endcond
+## @class EdgPumpStats
+#
+# Edge3 Channel Stats for Pumps, where Queue info stuffed into iVal array
+#
+# Member | Description
+# --- | ---
+# numRec | Number of Records
+# qMax | Max Configured Queue Size
+# qMsg | Current Queue Size - Messages
+# qByte | Current Queue Size - Bytes
+# qPct | Current Queue Size - Pct
+# qPeakMsg | Peak Queue Size - Msgs
+# qPeakByte | Peak Queue Size - Bytes
+#
+class EdgPumpStats( EdgChanStats ):
+   ###########################
+   # Constructor
+   #
+   # @param mm - mmap.mmap object
+   # @param off - Starting Offset in mm
+   ###########################
+   def __init__( self, mm, off ):
+      EdgChanStats.__init__( self, mm, off )
+      self.numRec    = self.iVal[4]
+      self.qMax      = self.iVal[7]
+      self.qMsg      = self.iVal[5]
+      self.qByte     = self.iVal[6]
+      try:    self.qPct = int( ( 100.0 * self.qByte ) / self.qMax )
+      except: self.qPct = 0
+      self.qPeakMsg  = self.iVal[0]
+      self.qPeakByte = self.iVal[1]
+
+   ###########################
+   # Dump Values to List
+   #
+   # @param bCSV : True to dump as CSV
+   # @return Snapped Valued
+   ###########################
+   def Dump( self, bCSV=False ):
+      if bCSV:
+         vdb = [ str( self.objname ),
+                 str( self.dstConn ),
+                 str( self.numRec ),
+                 DateTimeUs( self.tMsg ),
+                 str( self.nMsg ),
+                 str( self.nByte ),
+                 str( self.qMsg ),
+                 str( self.qByte ),
+                 str( self.qPct ),
+                 str( self.qPeakMsg ),
+                 str( self.qPeakByte ),
+               ]
+         rc = ','.join( vdb )
+      else:
+         vdb = [ f'objname   = {self.objname}',
+                 f'dstConn   = {self.dstConn}',
+                 f'numRec    = {self.numRec}',
+                 f'tMsg      = ' + DateTimeUs( self.tMsg ),
+                 f'nMsg      = {self.nMsg}',
+                 f'nByte     = {self.nByte}',
+                 f'qMsg      = {self.qMsg}',
+                 f'qByte     = {self.qByte}',
+                 f'qPct      = {self.qPct}',
+                 f'qPeakMsg  = {self.qPeakMsg}',
+                 f'qPeakByte = {self.qPeakByte}',
+               ]
+         rc = '\n'.join( vdb )
+      return rc
+
+""" class EdgPumpStats """
+
+
+## \cond
+######################################
+#                                    #
 #           E d g M o n              #
 #                                    #
 ######################################
@@ -213,11 +643,14 @@ class EdgMon:
       self._fp           = None
       self._Size         = None
       self._map          = None
-      self._tStart       = 0
       self._GLedgRequest = 0
       self._GLedgRecord  = 0
       self._GLedgField   = 0
       self._GLedgEvent   = 0
+      self._Hdr          = None
+      self._Pub          = []
+      self._Sub          = []
+      self._Pump         = []
       try:    self._fp = open( filename, 'rb' ) 
       except: return
       try:    self._Size = os.stat( filename ).st_size
@@ -226,49 +659,65 @@ class EdgMon:
                                      length = self._Size,
                                      access = mmap.ACCESS_READ )
       except: pass
+      self.Snap()
 
    ###########################
    # Snap current Values
    ###########################
    def Snap( self ):
-      off = self._off
-      inc = self._inc
-      sz  = struct.calcsize( 'i' )
-      m   = self._map
-      if m:
-         self._tStart       = struct.unpack( 'i', m[8:8+sz] )[0]
-         self._GLedgRequest = struct.unpack( 'i', m[off:off+sz] )[0]
-         off               += inc
-         self._GLedgRecord  = struct.unpack( 'i', m[off:off+sz] )[0]
-         off               += inc
-         self._GLedgField   = struct.unpack( 'i', m[off:off+sz] )[0]
-         off               += inc
-         off               += inc
-         off               += inc
-         self._GLedgEvent   = struct.unpack( 'i', m[off:off+sz] )[0]
+      #
+      # Header, then Channels as follows:
+      # -# Pub, Sub, Peer (notUsed) and Pump Channels in order
+      # -# 1K Array each (max channels / pumps)
+      # -# Active Channel has objname populated
+      # -# 1st Pub Channel is special : Has server-wide object counts
+      #
+      self._Hdr = EdgStatsHdr( self._map )
+      off       = self._Hdr.Size()
+      sz = None
+      for i in range( _K ):
+         st   = EdgChanStats( self._map, off )
+         sz   = st.Size()
+         off += sz
+         if len( st.objname ):
+            self._Pub += [ st ]
+         if not i:
+            self._GLedgRequest = st.iVal[10]
+            self._GLedgRecord  = st.iVal[11]
+            self._GLedgField   = st.iVal[12]
+            self._GLedgEvent   = st.iVal[15]
+      for i in range( _K ):
+         st   = EdgChanStats( self._map, off )
+         off += st.Size()
+         if len( st.objname ):
+            self._Sub += [ st ]
+      off += ( sz * _K )  ## Peers
+      for i in range( _K ):
+         st   = EdgPumpStats( self._map, off )
+         off += st.Size()
+         if len( st.objname ):
+            self._Pump += [ st ]
       return
 
    ###########################
-   # Snap and Dump to stdout
+   # Dump Values to List
    #
    # @param bCSV : True to dump as CSV
+   # @return Snapped Valued
    ###########################
-   def SnapAndDump( self, bCSV=False ):
-      self.Snap()
+   def Dump( self, bCSV=False ):
       if bCSV:
-         vdb = [ str( self._tStart ),
-                 str( self._GLedgRequest ),
+         vdb = [ str( self._GLedgRequest ),
                  str( self._GLedgRecord ),
                  str( self._GLedgField ),
-                 str( self._GLedgEvent )
+                 str( self._GLedgEvent ),
                ]
          rc = ','.join( vdb )
       else:
-         vdb = [ 'tStart       = %d' % self._tStart,
-                 'GLedgRequest = %d' % self._GLedgRequest,
-                 'GLedgRecord  = %d' % self._GLedgRecord,
-                 'GLedgField   = %d' % self._GLedgField,
-                 'GLedgEvent   = %d' % self._GLedgEvent
+         vdb = [ f'GLedgRequest = {self._GLedgRequest}',
+                 f'GLedgRecord  = {self._GLedgRecord}',
+                 f'GLedgField   = {self._GLedgField}',
+                 f'GLedgEvent   = {self._GLedgEvent}',
                ]
          rc = '\n'.join( vdb )
       return rc
@@ -291,6 +740,7 @@ class EdgMon:
       self._GLedgEvent   = 0
 
 """ class EdgMon """
+
 
 ## \cond
 ######################################
