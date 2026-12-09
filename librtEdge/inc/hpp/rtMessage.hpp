@@ -42,6 +42,8 @@ class SubChannel;
 
 typedef std::vector<Message *>     Messages;
 
+#define _NUM_DMA_FLDS 20
+
 ////////////////////////////////////////////////
 //
 //         c l a s s   M e s s a g e
@@ -145,9 +147,9 @@ protected:
 	   _schema  = (mddFieldList *)0;
 	   _offsLVC.clear();
 	   reset();
+	   _BuildDMA();
 	   return *this;
 	}
-
 
 	/**
 	 * \brief Called by Tape-based SubChannel.Parse() 
@@ -352,7 +354,7 @@ public:
 	   if ( IsLVC() )
 	      return dataLVC()._nFld;
 	   else if ( IsDMA() )
-	      return 20;
+	      return _NUM_DMA_FLDS;
 	   return data()._nFld;
 	}
 
@@ -533,14 +535,14 @@ public:
 	   rtFIELD    f;
 	   mddFldType ty;
 
-	   // DMA
+	   // DMA, LVC or Streaming
 
 	   if ( IsDMA() )
-	      return _fieldDMA();
-
-	   // LVC or Streaming
-
-	   fdb = IsLVC() ? dataLVC()._flds : data()._flds;
+	      fdb = _fldsDMA; 
+	   else if ( IsLVC() )
+	      fdb = dataLVC()._flds;
+	   else
+	      fdb = data()._flds;
 	   sdb = _schema ? _schema->_flds : (mddField *)0;
 	   if ( _itr < NumFields() ) {
 	      f  = fdb[_itr];
@@ -804,6 +806,27 @@ public:
 	         _fld.Set( *this, true, f );
 	      }
 	   }
+	   else if ( _dataDMA ) {
+	      /*
+	       * Once per message
+	       */
+	      fdb = _fldsDMA;
+	      nf  = _NUM_DMA_FLDS;
+	      no  = odb.size();
+	      for ( i=0; !no && i<nf; i++ ) {
+	         ix      = fdb[i]._fid;
+	         odb[ix] = i;
+	      }
+	      /*
+	       * Query
+	       */
+	      bOK = ( (it=odb.find( fid )) != odb.end() );
+	      if ( bOK ) {
+	         off = (*it).second;
+	         f   = fdb[off];
+	         _fld.Set( *this, true, f );
+	      }
+	   }
 	   return bOK ? &_fld : (Field *)0;
 	}
 
@@ -812,14 +835,12 @@ public:
 	// Helpers
 	////////////////////////////////////
 private:
-	Field *_fieldDMA()
+	void _BuildDMA()
 	{
-	   rtFIELD    f;
-	   rtVALUE   &v = f._val;
-	   mddBuf    &b = v._buf;
-	   DMAData   &d = *_dataDMA;
-	   mddFldType ty;
-	   bool       bLVC;
+	   rtFIELD  f;
+	   rtVALUE &v = f._val;
+	   mddBuf  &b = v._buf;
+	   DMAData &d = *_dataDMA;
 
 	  /*******************************************************
 	   *
@@ -845,135 +866,132 @@ private:
 	   *
 	   ******************************************************/
 
-	   f._fid  = 0;
-	   switch( _itr ) {
-	      case  0: 
-	         f._fid  =   3;
-	         f._name = "DSPLY_NAME";
-	         b._data = (char *)d._pTkr;
-	         b._dLen = strlen( b._data ); 
-	         ty      = mddFld_string;
-	         break;
-	      case  1: 
-	         f._fid  =   4;
-	         f._name = "RDN_EXCHID";
-	         b._data = (char *)d._pChan;
-	         b._dLen = strlen( b._data ); 
-	         ty      = mddFld_string;
-	         break;
-	      case  2: 
-	         f._fid  =   6;
-	         f._name = "TRDPRC_1";
-	         v._r64  = d._Last._Price;
-	         ty      = mddFld_double;
-	         break;
-	      case  3: 
-	         f._fid  =  18;
-	         f._name = "TRDTIM_1";
-	         v._i64  = d._Last._TimeNs;
-	         ty      = mddFld_unixTime;
-	         break;
-	      case  4: 
-	         f._fid  =  22;
-	         f._name = "BID";
-	         v._r64  = d._Bid._Price;
-	         ty      = mddFld_double;
-	         break;
-	      case  5: 
-	         f._fid  =  25;
-	         f._name = "ASK";
-	         v._r64  = d._Ask._Price;
-	         ty      = mddFld_double;
-	         break;
-	      case  6: 
-	         f._fid  =  30;
-	         f._name = "BIDSIZE";
-	         v._r64  = d._Bid._Size;
-	         ty      = mddFld_double;
-	      case  7: 
-	         f._fid  =  31;
-	         f._name = "ASKSIZE";
-	         v._r64  = d._Ask._Size;
-	         ty      = mddFld_double;
-	         break;
-	      case  8: 
-	         f._fid  =  32;
-	         f._name = "ACVOL_1";
-	         v._i64  = d._AcVol;
-	         ty      = mddFld_int64;
-	         break;
-	      case  9: 
-	         f._fid  =  77;
-	         f._name = "NUM_MOVES";
-	         v._i64  = d._nTrd;
-	         ty      = mddFld_int64;
-	         break;
-	      case 10: 
-	         f._fid  = 100;
-	         f._name = "TURNOVER";
-	         v._r64  = d._Turnover;
-	         ty      = mddFld_double;
-	         break;
-	      case 11: 
-	         f._fid  = 178;
-	         f._name = "TRDVOL_1";
-	         v._r64  = d._Last._Size;
-	         ty      = mddFld_double;
-	         break;
-	      case 12: 
-	         f._fid  = 187;
-	         f._name = "TOT_MOVES";
-	         v._i64  = d._nUpd;
-	         ty      = mddFld_int64;
-	         break;
-	      case 13: 
-	         f._fid  = 266;
-	         f._name = "BID_TIME";
-	         v._i64  = d._Bid._TimeNs;
-	         ty      = mddFld_unixTime;
-	         break;
-	      case 14: 
-	         f._fid  = 267;
-	         f._name = "ASK_TIME";
-	         v._i64  = d._Ask._TimeNs;
-	         ty      = mddFld_unixTime;
-	         break;
-	      case 15: 
-	         f._fid  = 955;
-	         f._name = "QTE_CNT1";
-	         v._i64  = d._nQte;
-	         ty      = mddFld_int64;
-	         break;
-	      case 16: 
-	         f._fid  = 4233;
-	         f._name = "CNTCT_ID";
-	         v._i64  = d._dbIdx;
-	         ty      = mddFld_int64;
-	         break;
-	      case 17: 
-	         f._fid  = 14263;
-	         f._name = "ASK_TIM_NS";
-	         v._i64  = d._Ask._TimeNs;
-	         ty      = mddFld_int64;
-	         break;
-	      case 18: 
-	         f._fid  = 14264;
-	         f._name = "BID_TIM_NS";
-	         v._i64  = d._Bid._TimeNs;
-	         ty      = mddFld_int64;
-	         break;
-	      case 19: 
-	         f._fid  = 14266;
-	         f._name = "SALTIM_NS";
-	         v._i64  = d._Last._TimeNs;
-	         ty      = mddFld_int64;
-	         break;
+	   for ( int i=0; i<_NUM_DMA_FLDS; i++ ) {
+	      switch( i ) {
+	         case  0: 
+	            f._fid  =   3;
+	            f._name = "DSPLY_NAME";
+	            b._data = (char *)d._pTkr;
+	            b._dLen = strlen( b._data ); 
+	            f._type = rtFld_string;
+	            break;
+	         case  1: 
+	            f._fid  =   4;
+	            f._name = "RDN_EXCHID";
+	            b._data = (char *)d._pChan;
+	            b._dLen = strlen( b._data ); 
+	            f._type = rtFld_string;
+	            break;
+	         case  2: 
+	            f._fid  =   6;
+	            f._name = "TRDPRC_1";
+	            v._r64  = d._Last._Price;
+	            f._type = rtFld_double;
+	            break;
+	         case  3: 
+	            f._fid  =  18;
+	            f._name = "TRDTIM_1";
+	            v._i64  = d._Last._TimeNs;
+	            f._type = rtFld_unixTime;
+	            break;
+	         case  4: 
+	            f._fid  =  22;
+	            f._name = "BID";
+	            v._r64  = d._Bid._Price;
+	            f._type = rtFld_double;
+	            break;
+	         case  5: 
+	            f._fid  =  25;
+	            f._name = "ASK";
+	            v._r64  = d._Ask._Price;
+	            f._type = rtFld_double;
+	            break;
+	         case  6: 
+	            f._fid  =  30;
+	            f._name = "BIDSIZE";
+	            v._r64  = d._Bid._Size;
+	            f._type = rtFld_double;
+	         case  7: 
+	            f._fid  =  31;
+	            f._name = "ASKSIZE";
+	            v._r64  = d._Ask._Size;
+	            f._type = rtFld_double;
+	            break;
+	         case  8: 
+	            f._fid  =  32;
+	            f._name = "ACVOL_1";
+	            v._i64  = d._AcVol;
+	            f._type = rtFld_int64;
+	            break;
+	         case  9: 
+	            f._fid  =  77;
+	            f._name = "NUM_MOVES";
+	            v._i64  = d._nTrd;
+	            f._type = rtFld_int64;
+	            break;
+	         case 10: 
+	            f._fid  = 100;
+	            f._name = "TURNOVER";
+	            v._r64  = d._Turnover;
+	            f._type = rtFld_double;
+	            break;
+	         case 11: 
+	            f._fid  = 178;
+	            f._name = "TRDVOL_1";
+	            v._r64  = d._Last._Size;
+	            f._type = rtFld_double;
+	            break;
+	         case 12: 
+	            f._fid  = 187;
+	            f._name = "TOT_MOVES";
+	            v._i64  = d._nUpd;
+	            f._type = rtFld_int64;
+	            break;
+	         case 13: 
+	            f._fid  = 266;
+	            f._name = "BID_TIME";
+	            v._i64  = d._Bid._TimeNs;
+	            f._type = rtFld_unixTime;
+	            break;
+	         case 14: 
+	            f._fid  = 267;
+	            f._name = "ASK_TIME";
+	            v._i64  = d._Ask._TimeNs;
+	            f._type = rtFld_unixTime;
+	            break;
+	         case 15: 
+	            f._fid  = 955;
+	            f._name = "QTE_CNT1";
+	            v._i64  = d._nQte;
+	            f._type = rtFld_int64;
+	            break;
+	         case 16: 
+	            f._fid  = 4233;
+	            f._name = "CNTCT_ID";
+	            v._i64  = d._dbIdx;
+	            f._type = rtFld_int64;
+	            break;
+	         case 17: 
+	            f._fid  = 14263;
+	            f._name = "ASK_TIM_NS";
+	            v._i64  = d._Ask._TimeNs;
+	            f._type = rtFld_int64;
+	            break;
+	         case 18: 
+	            f._fid  = 14264;
+	            f._name = "BID_TIM_NS";
+	            v._i64  = d._Bid._TimeNs;
+	            f._type = rtFld_int64;
+	            break;
+	         case 19: 
+	            f._fid  = 14266;
+	            f._name = "SALTIM_NS";
+	            v._i64  = d._Last._TimeNs;
+	            f._type = rtFld_int64;
+	            break;
+	      }
+	      _fldsDMA[i] = f;
 	   }
-	   f._type = (rtFldType)ty;
-	   bLVC    = true; // What the hell ...
-	   if ( f._fid )
-	      return &_fld.Set( *this, bLVC, _cxt, f, f._type );
-	   return (Field *)0;
 	}
 
 	void _BuildFidMap()
@@ -1014,6 +1032,7 @@ private:
 	rtEdgeData    *_data;
 	LVCData       *_dataLVC;
 	DMAData       *_dataDMA;
+	rtFIELD        _fldsDMA[_NUM_DMA_FLDS];
 	IntMap         _offsLVC;
 	mddFieldList  *_schema;
 	std::string    _dump;
