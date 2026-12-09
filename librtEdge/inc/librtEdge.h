@@ -28,7 +28,7 @@
 *      9 SEP 2024 jcs  Build 73: LVCStatMon.hpp
 *      7 NOV 2024 jcs  Build 74: ioctl_setRawLog
 *     19 FEB 2025 jcs  Build 75: rtEdge_ClockNs()
-*      5 DEC 2026 jcs  Build 80: DMA
+*      5 DEC 2026 jcs  Build 80: DMAL1
 *
 *  (c) 1994-2026, Gatea Ltd.
 ******************************************************************************/
@@ -935,6 +935,10 @@ typedef struct {
    const char *_pTkr;
    /** \brief Time when DB record was created in nanos since Epoch */
    u_int64_t   _tCreate;
+   /** \brief Market Center */
+   char        _MktCtr;
+   /** \brief d/b Index */
+   u_int32_t   _dbIdx;
    /** \brief DB record age - Time of last update */
    double      _dAge;
    /** \brief Number of updates received */
@@ -2422,6 +2426,7 @@ _CPP_END
 #include <hpp/rtMessage.hpp>
 #include <hpp/Schema.hpp>
 #include <hpp/ChartDB.hpp>
+#include <hpp/DMAL1.hpp>
 #include <hpp/LVC.hpp>
 #include <hpp/ByteStream.hpp>
 #include <hpp/Chain.hpp>

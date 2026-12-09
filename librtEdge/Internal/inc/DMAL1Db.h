@@ -14,6 +14,7 @@
 #include <EDG_GLmmap.h>
 
 #define _DMAL1_SIG_001   "DMAL1Cache 001"
+#define _DMAL1_SIG_002   "DMAL1Cache 002"
 
 namespace RTEDGE_PRIVATE
 {
@@ -102,6 +103,7 @@ public:
    /*
     * Security Definition
     */
+   char           _root[32];
    char           _Symbol[31];
    char           _MktCtr;
    u_int32_t      _dbIdx;

@@ -17,6 +17,7 @@
 *     30 OCT 2022 jcs  Build 60: rtFld_vector
 *      6 DEC 2023 jcs  Build 67: volatile GetField()
 *      6 MAR 2026 jcs  Build 78: Dump() : flds / bytes
+*      8 DEC 2026 jcs  Build 80: DMAL1
 *
 *  (c) 1994-2026, Gatea Ltd.
 ******************************************************************************/
@@ -31,10 +32,15 @@ namespace RTEDGE
 
 // Forward Declarations
 
+class DMAL1;
+class DMAL1All;
 class LVC;
 class LVCAll;
+class Message;
 class PubChannel;
 class SubChannel;
+
+typedef std::vector<Message *>     Messages;
 
 ////////////////////////////////////////////////
 //
@@ -51,6 +57,8 @@ class SubChannel;
  */
 class Message : public rtEdge
 {
+friend class DMAL1;
+friend class DMAL1All;
 friend class LVC;
 friend class LVCAll;
 friend class PubChannel;
@@ -72,6 +80,7 @@ protected:
 	   _itr( -1 ),
 	   _data( (rtEdgeData *)0 ),
 	   _dataLVC( (LVCData *)0 ),
+	   _dataDMA( (DMAData *)0 ),
 	   _offsLVC(),
 	   _schema( (mddFieldList *)0 ),
 	   _dump(),
@@ -98,6 +107,7 @@ protected:
 	{
 	   _data    = data;
 	   _dataLVC = (LVCData *)0;
+	   _dataDMA = (DMAData *)0;
 	   _schema  = schema;
 	   _offsLVC.clear();
 	   _BuildFidMap();
@@ -115,11 +125,29 @@ protected:
 	{
 	   _data    = (rtEdgeData *)0;
 	   _dataLVC = data;
+	   _dataDMA = (DMAData *)0;
 	   _schema  = schema;
 	   _offsLVC.clear();
 	   reset();
 	   return *this;
 	}
+
+	/**
+	 * \brief Called by DMAl1 to reuse this message
+	 *
+	 * \param data - New DMAData struct
+	 */ 
+	Message &Set( DMAData *data )
+	{
+	   _data    = (rtEdgeData *)0;
+	   _dataLVC = (LVCData *)0;
+	   _dataDMA = data;
+	   _schema  = (mddFieldList *)0;
+	   _offsLVC.clear();
+	   reset();
+	   return *this;
+	}
+
 
 	/**
 	 * \brief Called by Tape-based SubChannel.Parse() 
@@ -159,18 +187,33 @@ public:
 	}
 
 	/**
+	 * \brief Returns true if sourced from DMAL1Cache
+	 *
+	 * \return true if source from DMAL1Cache
+	 */
+	bool IsDMA()
+	{
+	   return( _dataDMA != (DMAData *)0 );
+	}
+
+	/**
 	 * \brief Returns Message time
 	 *
 	 * \return Message Time
 	 */
 	double MsgTime()
 	{
-	   double rc;
+	   double    rc;
+	   u_int64_t i64;
 
 	   if ( IsLVC() ) {
 	      rc  = dataLVC()._tUpdUs;
 	      rc *= 0.000001;
 	      rc += dataLVC()._tUpd;
+	   }
+	   else if ( IsDMA() ) {
+	      i64 = gmax( dataDMA()._Bid._TimeNs, dataDMA()._Ask._TimeNs );
+	      rc  = _NANOs * i64;
 	   }
 	   else
 	      rc = data()._tMsg;
@@ -216,7 +259,11 @@ public:
 	 */
 	const char *Service()
 	{
-	   return IsLVC() ? dataLVC()._pSvc : data()._pSvc;
+	   if ( IsLVC() )
+	      return dataLVC()._pSvc;
+	   else if ( IsDMA() )
+	      return dataDMA()._pChan;
+	   return data()._pSvc;
 	}
 
 	/**
@@ -226,7 +273,11 @@ public:
 	 */
 	const char *Ticker()
 	{
-	   return IsLVC() ? dataLVC()._pTkr : data()._pTkr;
+	   if ( IsLVC() )
+	      return dataLVC()._pTkr;
+	   else if ( IsDMA() )
+	      return dataDMA()._pTkr;
+	   return data()._pTkr;
 	}
 
 	/**
@@ -298,7 +349,11 @@ public:
 	 */
 	int NumFields()
 	{
-	   return IsLVC() ? dataLVC()._nFld : data()._nFld;
+	   if ( IsLVC() )
+	      return dataLVC()._nFld;
+	   else if ( IsDMA() )
+	      return 20;
+	   return data()._nFld;
 	}
 
 	/**
@@ -346,6 +401,16 @@ public:
 	LVCData &dataLVC()
 	{
 	   return *_dataLVC;
+	}
+
+	/**
+	 * \brief Returns underlying DMAData struct
+	 *
+	 * \return Underlying DMAData struct
+	 */
+	DMAData &dataDMA()
+	{
+	   return *_dataDMA;
 	}
 
 	/**
@@ -467,6 +532,13 @@ public:
 	   mddField  *sdb;
 	   rtFIELD    f;
 	   mddFldType ty;
+
+	   // DMA
+
+	   if ( IsDMA() )
+	      return _fieldDMA();
+
+	   // LVC or Streaming
 
 	   fdb = IsLVC() ? dataLVC()._flds : data()._flds;
 	   sdb = _schema ? _schema->_flds : (mddField *)0;
@@ -740,6 +812,170 @@ public:
 	// Helpers
 	////////////////////////////////////
 private:
+	Field *_fieldDMA()
+	{
+	   rtFIELD    f;
+	   rtVALUE   &v = f._val;
+	   mddBuf    &b = v._buf;
+	   DMAData   &d = *_dataDMA;
+	   mddFldType ty;
+	   bool       bLVC;
+
+	  /*******************************************************
+	   *
+	   *  [0003] DSPLY_NAME   : AAPL
+	   *  [0004] RDN_EXCHID   : UQDF.2
+	   *  [0006] TRDPRC_1     : 0
+	   *  [0018] TRDTIM_1     : 1969-12-31 19:00:00
+	   *  [0022] BID          : 163.7
+	   *  [0025] ASK          : 163.7
+	   *  [0030] BIDSIZE      : 1
+	   *  [0031] ASKSIZE      : 5
+	   *  [0032] ACVOL_1      : 0
+	   *  [0077] NUM_MOVES    : 0
+	   *  [0100] TURNOVER     : 0
+	   *  [0178] TRDVOL_1     : 0
+	   *  [0187] TOT_MOVES    : 8173
+	   *  [0266] BID_TIME     : 2021-12-06 08:02:03.868555
+	   *  [0267] ASK_TIME     : 2021-12-06 08:02:03.868555
+	   *  [0955] QTE_CNT1     : 8173
+	   *  [14263] ASK_TIM_NS   : 1638795723868554951
+	   *  [14264] BID_TIM_NS   : 1638795723868554951
+	   *  [14266] SALTIM_NS    : 0
+	   *
+	   ******************************************************/
+
+	   f._fid  = 0;
+	   switch( _itr ) {
+	      case  0: 
+	         f._fid  =   3;
+	         f._name = "DSPLY_NAME";
+	         b._data = (char *)d._pTkr;
+	         b._dLen = strlen( b._data ); 
+	         ty      = mddFld_string;
+	         break;
+	      case  1: 
+	         f._fid  =   4;
+	         f._name = "RDN_EXCHID";
+	         b._data = (char *)d._pChan;
+	         b._dLen = strlen( b._data ); 
+	         ty      = mddFld_string;
+	         break;
+	      case  2: 
+	         f._fid  =   6;
+	         f._name = "TRDPRC_1";
+	         v._r64  = d._Last._Price;
+	         ty      = mddFld_double;
+	         break;
+	      case  3: 
+	         f._fid  =  18;
+	         f._name = "TRDTIM_1";
+	         v._i64  = d._Last._TimeNs;
+	         ty      = mddFld_unixTime;
+	         break;
+	      case  4: 
+	         f._fid  =  22;
+	         f._name = "BID";
+	         v._r64  = d._Bid._Price;
+	         ty      = mddFld_double;
+	         break;
+	      case  5: 
+	         f._fid  =  25;
+	         f._name = "ASK";
+	         v._r64  = d._Ask._Price;
+	         ty      = mddFld_double;
+	         break;
+	      case  6: 
+	         f._fid  =  30;
+	         f._name = "BIDSIZE";
+	         v._r64  = d._Bid._Size;
+	         ty      = mddFld_double;
+	      case  7: 
+	         f._fid  =  31;
+	         f._name = "ASKSIZE";
+	         v._r64  = d._Ask._Size;
+	         ty      = mddFld_double;
+	         break;
+	      case  8: 
+	         f._fid  =  32;
+	         f._name = "ACVOL_1";
+	         v._i64  = d._AcVol;
+	         ty      = mddFld_int64;
+	         break;
+	      case  9: 
+	         f._fid  =  77;
+	         f._name = "NUM_MOVES";
+	         v._i64  = d._nTrd;
+	         ty      = mddFld_int64;
+	         break;
+	      case 10: 
+	         f._fid  = 100;
+	         f._name = "TURNOVER";
+	         v._r64  = d._Turnover;
+	         ty      = mddFld_double;
+	         break;
+	      case 11: 
+	         f._fid  = 178;
+	         f._name = "TRDVOL_1";
+	         v._r64  = d._Last._Size;
+	         ty      = mddFld_double;
+	         break;
+	      case 12: 
+	         f._fid  = 187;
+	         f._name = "TOT_MOVES";
+	         v._i64  = d._nUpd;
+	         ty      = mddFld_int64;
+	         break;
+	      case 13: 
+	         f._fid  = 266;
+	         f._name = "BID_TIME";
+	         v._i64  = d._Bid._TimeNs;
+	         ty      = mddFld_unixTime;
+	         break;
+	      case 14: 
+	         f._fid  = 267;
+	         f._name = "ASK_TIME";
+	         v._i64  = d._Ask._TimeNs;
+	         ty      = mddFld_unixTime;
+	         break;
+	      case 15: 
+	         f._fid  = 955;
+	         f._name = "QTE_CNT1";
+	         v._i64  = d._nQte;
+	         ty      = mddFld_int64;
+	         break;
+	      case 16: 
+	         f._fid  = 4233;
+	         f._name = "CNTCT_ID";
+	         v._i64  = d._dbIdx;
+	         ty      = mddFld_int64;
+	         break;
+	      case 17: 
+	         f._fid  = 14263;
+	         f._name = "ASK_TIM_NS";
+	         v._i64  = d._Ask._TimeNs;
+	         ty      = mddFld_int64;
+	         break;
+	      case 18: 
+	         f._fid  = 14264;
+	         f._name = "BID_TIM_NS";
+	         v._i64  = d._Bid._TimeNs;
+	         ty      = mddFld_int64;
+	         break;
+	      case 19: 
+	         f._fid  = 14266;
+	         f._name = "SALTIM_NS";
+	         v._i64  = d._Last._TimeNs;
+	         ty      = mddFld_int64;
+	         break;
+	   }
+	   f._type = (rtFldType)ty;
+	   bLVC    = true; // What the hell ...
+	   if ( f._fid )
+	      return &_fld.Set( *this, bLVC, _cxt, f, f._type );
+	   return (Field *)0;
+	}
+
 	void _BuildFidMap()
 	{
 	   int i, fid;
@@ -777,6 +1013,7 @@ private:
 	int            _itr;
 	rtEdgeData    *_data;
 	LVCData       *_dataLVC;
+	DMAData       *_dataDMA;
 	IntMap         _offsLVC;
 	mddFieldList  *_schema;
 	std::string    _dump;

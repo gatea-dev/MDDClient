@@ -12,8 +12,9 @@
 *      8 MAR 2023 jcs  Build 62: Re-entrant SnanpAll( LVCAll * )
 *     14 AUG 2023 jcs  Build 65: _nameMap
 *     26 JUN 2024 jcs  Build 72: SetFilter( flds, svcs )
+*      8 DEC 2026 jcs  Build 80: Improved docs
 *
-*  (c) 1994-2024, Gatea Ltd.
+*  (c) 1994-2026, Gatea Ltd.
 ******************************************************************************/
 #ifndef __RTEDGE_LVC_H
 #define __RTEDGE_LVC_H
@@ -28,7 +29,6 @@ class LVC;
 class Message;
 class Schema;
 
-typedef std::vector<Message *>     Messages;
 typedef hash_map<std::string, int> NameMap;
 
 
@@ -155,7 +155,9 @@ public:
 	/** 
 	 * \brief Set internal guts from LVCDataAll
 	 *
-	 * \return Array of Message's
+	 * \param cxt - LVC context 
+	 * \param la - LVCDataAll sampled from file 
+	 * \return this
 	 */
 	LVCAll &Set( LVC_Context cxt, LVCDataAll la )
 	{
@@ -377,7 +379,7 @@ public:
 
 	   Free();
 	   _qry = ::LVC_Snapshot( _cxt, svc, tkr );
-	   rtn  = &_msg->Set( &_qry );
+	   rtn = &_msg->Set( &_qry );
 	   return rtn;
 	}
 

@@ -9,6 +9,7 @@
 *     12 NOV 2014 jcs  Build 28: Semaphore; RTEDGE_PRIVATE
 *     20 MAR 2016 jcs  Build 32: EDG_Internal.h
 *      8 JUN 2026 jcs  Build 79: Mutex.Lock() like GFC2; ::int64_t _cnt
+*      8 DEC 2026 jcs  Build 80: DMAL1
 *
 *  (c) 1994-2026, Gatea Ltd.
 ******************************************************************************/
@@ -93,7 +94,8 @@ void Mutex::Unlock()
    // Re-entrant
 
    seq = ATOMIC_DEC( &_cnt );
-// assert( _tid == tid );
+   if ( _tid != tid )
+      breakpointE();
    if ( seq )
       return;
 

@@ -37,7 +37,7 @@ DMAL1Db::DMAL1Db( const char *file ) :
    map( 0, st.st_size );
    if ( !isValid() )
       return;
-   if ( !::strcmp( _DMAL1_SIG_001, db()._sig ) )
+   if ( !::strcmp( _DMAL1_SIG_002, db()._sig ) )
       Load();
    else
       unmap();
@@ -105,6 +105,8 @@ L1FileRec *DMAL1Db::recs()
    d._pChan    = h._dma[nc]._name;
    d._pTkr     = r._Symbol;
    d._tCreate  = r._tCreate;
+   d._MktCtr   = r._MktCtr;
+   d._dbIdx    = r._dbIdx;
    d._dAge     = 0.0; // TODO : dNow() - tNs
    d._nUpd     = r._NumUpd;
    d._nQte     = r._NumQte;
@@ -128,22 +130,26 @@ Mutex &DMAL1Db::mtx()
 ////////////////////////////////////////////
 void DMAL1Db::Load()
 {
-   Locker      lck( _mtx );
-   DMAL1DbHdr &h = db();
-   L1FileRec  *rdb, r;
-   string      s;
-   char       *pc, *pt;
-   u_int32_t   nc;
+   Locker           lck( _mtx );
+   DMAL1DbHdr      &h = db();
+   L1FileRec       *rdb, r;
+   string           s;
+   char            *pc, *pt;
+   u_int32_t        nc;
+   int              i, nd;
+   RecMap::iterator it;
 
    // Walk thru L1FileRec's, storing Record Location
 
    rdb = recs();
-   for ( int i=0; i<(int)h._NumRecord; i++ ) {
-      r        = rdb[i];
-      nc       = r._ChanID;
-      pc       = h._dma[nc]._name;
-      pt       = r._Symbol;
-      s        = MapKey( pc, pt );
+   for ( i=0; i<(int)h._NumRecord; i++ ) {
+      r  = rdb[i];
+      nc = r._ChanID;
+      pc = h._dma[nc]._name;
+      pt = r._Symbol;
+      s  = MapKey( pc, pt );
+      if ( (it=_recs.find( s )) != _recs.end() )
+         nd = (*it).second;
       _recs[s] = i;
    }
 }

@@ -33,8 +33,9 @@
 *      4 MAR 2024 jcs  Build 69: XxxBufferedIO()
 *     24 APR 2024 jcs  Build 71: unix2rtDateTime() crash : WIN64
 *     19 FEB 2025 jcs  Build 75: pDateTimeUs(); SetLowLatency(); ClockNs()
+*      8 DEC 2026 jcs  Build 80: _NANOs
 *
-*  (c) 1994-2025, Gatea Ltd.
+*  (c) 1994-2026, Gatea Ltd.
 ******************************************************************************/
 #ifndef __RTEDGE_rtEdge_H
 #define __RTEDGE_rtEdge_H
@@ -70,6 +71,11 @@
 
 #ifndef DOXYGEN_OMIT
 static double e_MIL     =  1000000.0;
+
+#if !defined(_NANOs)
+#define _NANO  1000000000
+#define _NANOs (double)( 1.0 / (double)_NANO )
+#endif // !defined(_NANO)
 
 #if !defined(VOID_PTR)
 #define VOID_PTR       void *)(size_t

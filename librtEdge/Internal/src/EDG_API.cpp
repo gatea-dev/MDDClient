@@ -1147,7 +1147,6 @@ DMADataAll DMAL1_ViewAll( DMAL1_Context cxt )
    DMAL1Db   *qod;
    Logger    *lf;
    DMADataAll rtn;
-   DMAData    d;
    double     d0, d1, d2, d3;
 
    // Logging; Find DMAL1Db
@@ -1158,21 +1157,22 @@ DMADataAll DMAL1_ViewAll( DMAL1_Context cxt )
    ::memset( &rtn, 0, sizeof( rtn ) );
    if ( !(qod=_GetDMA( (int)cxt )) )
       return rtn;
+   if ( !qod->isValid() )
+      return rtn;
 
    // Walk all records
 
    DMAL1DbHdr &h   = qod->db();
-   L1FileRec  *rdb, r;
+   L1FileRec  *rdb;
    u_int64_t   i, sz;
-   DMAData    *tkrs;
+   DMAData    *tkrs, d;
 
    rdb  = qod->recs();
    sz   = h._NumRecord;
    tkrs = sz ? new DMAData[sz] : rtn._tkrs;
-   for ( i=0; i<sz; i++ ) {
-      r        = rdb[i];
+   for ( i=0; tkrs && i<sz; i++ ) {
       d2       = dNow();
-      d        = qod->CopyItem( r );
+      d        = qod->CopyItem( rdb[i] );
       d3       = dNow();
       d._dSnap = ( d3-d2 );
       tkrs[i]  = d;
