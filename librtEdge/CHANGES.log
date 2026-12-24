@@ -17,6 +17,7 @@ Performance
 
 Known Bugs
 ----------
+1) Thread-safe rtEdge_Initialize() / _nWinsock etc.
 
 
 Features To Add
@@ -53,8 +54,11 @@ Features To Add
  *    - Python already done ...
  *    - namespace MDD in C/C++
  *
- * -# TODO - DMAL1Cache:
+ * -# Update.AddFieldAsUnixTime( u_int64_t tNano )
+ *
+ * -# DMAL1Cache:
  *    - DMAData, DMA_Context, etc.
+ *    - DMAL1_Initialize(), DMAL1_ViewAll(), etc.
  *
  * -# TREPBridge core : ~Pump : Do not delete the (one) Socket
  *    #6  RTEDGE_PRIVATE::Socket::~Socket at Internal/src/Socket.cpp:167

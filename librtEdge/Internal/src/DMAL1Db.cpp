@@ -12,7 +12,7 @@
 
 using namespace RTEDGE_PRIVATE;
 
-static int _hSz  = sizeof( DMAL1DbHdr );
+static int _hSz  = sizeof( DMADbHdr );
 
 /////////////////////////////////////////////////////////////////////////////
 //
@@ -37,7 +37,7 @@ DMAL1Db::DMAL1Db( const char *file ) :
    map( 0, st.st_size );
    if ( !isValid() )
       return;
-   if ( !::strcmp( _DMAL1_SIG_002, db()._sig ) )
+   if ( !::strcmp( _DMA_SIG_CUR, db()._sig ) )
       Load();
    else
       unmap();
@@ -53,11 +53,11 @@ DMAL1Db::~DMAL1Db()
 ////////////////////////////////////////////
 // Access
 ////////////////////////////////////////////
-DMAL1DbHdr &DMAL1Db::db()
+DMADbHdr &DMAL1Db::db()
 {
-   DMAL1DbHdr *rtn;
+   DMADbHdr *rtn;
 
-   rtn = (DMAL1DbHdr *)data();
+   rtn = (DMADbHdr *)data();
    return *rtn;
 }
 
@@ -93,10 +93,10 @@ L1FileRec *DMAL1Db::recs()
 
 ::DMAData DMAL1Db::CopyItem( L1FileRec &r )
 {
-   DMAL1DbHdr &h = db();
-   ::DMAData   d;
-   u_int64_t   tNs;
-   int         nc;
+   DMADbHdr &h = db();
+   ::DMAData d;
+   u_int64_t tNs;
+   int       nc;
 
    ::memset( &d, 0, sizeof( d ) );
    nc          = r._ChanID;
@@ -112,6 +112,10 @@ L1FileRec *DMAL1Db::recs()
    d._nQte     = r._NumQte;
    d._nTrd     = r._NumTrd;
    d._Last     = r._Last;
+   d._Open     = r._Open;
+   d._High     = r._High;
+   d._Low      = r._Low;
+   d._Close    = r._Close;
    d._Bid      = r._Bid;
    d._Ask      = r._Ask;
    d._AcVol    = r._AcVol;
@@ -131,7 +135,7 @@ Mutex &DMAL1Db::mtx()
 void DMAL1Db::Load()
 {
    Locker           lck( _mtx );
-   DMAL1DbHdr      &h = db();
+   DMADbHdr        &h = db();
    L1FileRec       *rdb, r;
    string           s;
    char            *pc, *pt;

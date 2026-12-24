@@ -949,6 +949,14 @@ typedef struct {
    int         _nTrd;
    /** \brief Last Trade */
    DMAPrcLvl   _Last;
+   /** \brief Open Price */
+   DMAPrcLvl   _Open;
+   /** \brief High Price */
+   DMAPrcLvl   _High;
+   /** \brief Low Price */
+   DMAPrcLvl   _Low;
+   /** \brief Closing Price */
+   DMAPrcLvl   _Close;
    /** \brief Bid */
    DMAPrcLvl   _Bid;
    /** \brief Ask */

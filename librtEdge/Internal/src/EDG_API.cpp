@@ -31,7 +31,7 @@
 *     14 JAN 2024 jcs  Build 67: No mo OFF_T
 *     26 JUN 2024 jcs  Build 72: LVC_SetFilter( flds, svcs )
 *     19 FEB 2025 jcs  Build 75: Cockpit_Destroy : Kill thread first; rtEdge_ClockNs()
-*      5 DEC 2026 jcs  Build 80: DMAL1Db
+*      5 DEC 2026 jcs  Build 80: DMAL1Db; Thread-safe xxx_Initialize()
 *
 *  (c) 1994-2026, Gatea Ltd.
 ******************************************************************************/
@@ -217,11 +217,11 @@ static int _GetPageSize()
 //
 /////////////////////////////////////////////////////////////////////////////
 
-static int _nWinsock = 0;
+static ::int64_t _nWinsock = 0;
 
 static void StartWinsock()
 {
-   char *pp, *pl, *pd, *rp;
+   char   *pp, *pl, *pd, *rp;
 
    // Log from Environment
 
@@ -232,27 +232,31 @@ static void StartWinsock()
          ::rtEdge_Log( pl, atoi( pd ) );
    }
    // Windows Only
+
 #ifdef WIN32
    char    buf[1024];
    int     rtn;
    WSADATA wsa;
+   int64_t nw;
 
    // 1) Start WINSOCK
 
-   if ( !_nWinsock && (rtn=::WSAStartup( MAKEWORD( 1,1 ), &wsa )) != 0 ) {
-      sprintf( buf, "WSAStartup() error - %d", rtn );
-      ::MessageBox( NULL, buf, "WSAStartup()", MB_OK );
-      return;
+   if ( (nw=ATOMIC_INC( &_nWinsock )) == 1 ) {
+      rtn = ::WSAStartup( MAKEWORD( 1,1 ), &wsa );
+      if ( rtn != 0 ) {
+         sprintf( buf, "WSAStartup() error - %d", rtn );
+         ::MessageBox( NULL, buf, "WSAStartup()", MB_OK );
+      }
    }
 #endif // WIN32
-   _nWinsock++;
 }
 
 static void StopWinsock()
 {
-   _nWinsock--;
 #ifdef WIN32
-   if ( !_nWinsock )
+   int64_t nw;
+
+   if ( !(nw=ATOMIC_DEC( &_nWinsock )) )
       ::WSACleanup();
 #endif // WIN32
 }
@@ -1162,10 +1166,10 @@ DMADataAll DMAL1_ViewAll( DMAL1_Context cxt )
 
    // Walk all records
 
-   DMAL1DbHdr &h   = qod->db();
-   L1FileRec  *rdb;
-   u_int64_t   i, sz;
-   DMAData    *tkrs, d;
+   DMADbHdr  &h   = qod->db();
+   L1FileRec *rdb;
+   u_int64_t  i, sz;
+   DMAData   *tkrs, d;
 
    rdb  = qod->recs();
    sz   = h._NumRecord;
@@ -1177,10 +1181,10 @@ DMADataAll DMAL1_ViewAll( DMAL1_Context cxt )
       d._dSnap = ( d3-d2 );
       tkrs[i]  = d;
    }
-   d1           = dNow();
-   rtn._tkrs    = tkrs;
-   rtn._nTkr    = i;
-   rtn._dSnap   = ( d1-d0 );
+   d1         = dNow();
+   rtn._tkrs  = tkrs;
+   rtn._nTkr  = i;
+   rtn._dSnap = ( d1-d0 );
    return rtn;
 }
 

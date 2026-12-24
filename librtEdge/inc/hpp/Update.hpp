@@ -24,8 +24,9 @@
 *     18 MAR 2024 jcs  Build 70: AddField( int, double, int precision=10 )
 *     20 JAN 2025 jcs  Build 75: AddField( rtTime, bool bTimeSec=false )
 *      4 APR 2025 jcs  Build 76: bool AddVector() / _MaxVector
+*     14 DEC 2026 jcs  Build 80: AddFieldAsUnixTime( u_int64_t )
 *
-*  (c) 1994-2025, Gatea Ltd.
+*  (c) 1994-2026, Gatea Ltd.
 ******************************************************************************/
 #ifndef __RTEDGE_Update_H
 #define __RTEDGE_Update_H
@@ -543,7 +544,7 @@ public:
 	   // Only in UnPacked Mode : TODO ERROR HANDLER
 
 	   if ( !_pub.IsUnPacked() ) {
-	      _pub.OnError( "PubChannel must be in PACKED mode" );
+	      _pub.OnError( "PubChannel must be in UNPACKED mode" );
 	      return;
 	   }
 
@@ -578,6 +579,38 @@ public:
 	   v._i64    *= _MIL;
 	   v._i64    += tm._micros;
 	   v._i64    *= 1000; // Nanos since epoch
+	   _Add( f );
+	}
+
+	/**
+	 * \brief Add nanos since Epoch as UnixTime
+	 * 
+	 * __Use of the UnixTime data type requires the PubChannel run in unpacked
+	 * mode.__  If running in packed (default), this method will not add the
+	 * field and post an error to PubChannel::OnError().
+	 * 
+	 * \param fid - Field ID
+	 * \param tNano - Nanos since Epoch
+	 *
+	 * \see PubChannel::IsUnPacked()
+	 * \see PubChannel::SetUnPacked()
+	 * \see PubChannel::OnError()
+	 */
+	void AddFieldAsUnixTime( int fid, u_int64_t tNano )
+	{
+	   rtFIELD  f;
+	   rtVALUE &v = f._val;
+
+	   // Only in UnPacked Mode : TODO ERROR HANDLER
+
+	   if ( !_pub.IsUnPacked() ) {
+	      _pub.OnError( "PubChannel must be in UNPACKED mode" );
+	      return;
+	   }
+
+	   f._type = rtFld_unixTime;
+	   f._fid  = fid;
+	   v._i64  = tNano;
 	   _Add( f );
 	}
 

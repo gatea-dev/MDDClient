@@ -5,6 +5,7 @@
 *
 *  REVISION HISTORY:
 *      5 DEC 2026 jcs  Created.
+*     21 DEC 2026 jcs  Build 80: L1FileRec._OHLC
 *
 *  (c) 1994-2026, Gatea Ltd.
 ******************************************************************************/
@@ -13,8 +14,12 @@
 #include <EDG_Internal.h>
 #include <EDG_GLmmap.h>
 
-#define _DMAL1_SIG_001   "DMAL1Cache 001"
-#define _DMAL1_SIG_002   "DMAL1Cache 002"
+/*
+ * Signatures : Previous and Current
+ */
+#define _DMA_SIG_001   "DMACache 001"
+#define _DMA_SIG_002   "DMACache 002" // DMADbHdr._bL2
+#define _DMA_SIG_CUR   _DMA_SIG_002
 
 namespace RTEDGE_PRIVATE
 {
@@ -62,6 +67,7 @@ public:
     * Cache Size; CPU Used
     */
    u_int64_t _nCache;
+   u_int64_t lib_dbSz;
    double    _dCpu;
    bool      _bUP;
 
@@ -71,28 +77,29 @@ public:
 ///////////////////////
 // d/b Layout
 ///////////////////////
-class DMAL1DbHdr
+class DMADbHdr
 {
-public: 
+public:
    u_int32_t      _version;
    u_int32_t      _fileSiz;
    struct timeval _tStart;
    char           _sig[64];
    char           _exe[256];
    char           _build[256];
+   bool           _bL2;
    int            _nDMA;
    int            _nPub;
    double         _dCpu;
    u_int64_t      _MemSizeMb;
    u_int64_t      _MaxRecord;
    u_int64_t      _NumRecord;
-   u_int64_t      _NumField;
    int            _pid;
    ChanStats      _dma[K];
    ChanStats      _pub[K];
-// L1FileRec      _recs[_MaxRecord];
+// <T>            _recs[_MaxRecord];
 
-}; // class DMAL1DbHdr
+}; // class DMADbHdr
+
 
 //////////////////////
 // Cached Record
@@ -102,26 +109,30 @@ class L1FileRec
 public:
    /*
     * Security Definition
-    */
-   char           _root[32];
-   char           _Symbol[31];
-   char           _MktCtr;
-   u_int32_t      _dbIdx;
-   u_int32_t      _ChanID;
-   u_int32_t      _SecID;
-   u_int64_t      _tCreate;
+    */            
+   char      _root[32];
+   char      _Symbol[31]; // _root + _MktCtr
+   char      _MktCtr;
+   u_int32_t _dbIdx;
+   u_int32_t _ChanID;
+   u_int64_t _SecID;
+   u_int64_t _tCreate;
    /*
     * Run-Time
     */
-   ::DMAPrcLvl    _Last;
-   ::DMAPrcLvl    _Bid;
-   ::DMAPrcLvl    _Ask;
-   int            _NumQte;
-   int            _NumTrd;
-   int            _NumUpd;
-   int            _StreamID;
-   double         _TnOvr;
-   int            _AcVol;
+   ::DMAPrcLvl _Last;
+   ::DMAPrcLvl _Open;
+   ::DMAPrcLvl _High;
+   ::DMAPrcLvl _Low;
+   ::DMAPrcLvl _Close;
+   ::DMAPrcLvl _Bid;
+   ::DMAPrcLvl _Ask;
+   int         _NumQte;
+   int         _NumTrd;
+   int         _NumUpd;
+   int         _StreamID;
+   double      _TnOvr;
+   int         _AcVol;
 
 }; // L1FileRec
 
@@ -144,11 +155,11 @@ public:
 
 	// Access
 
-	DMAL1DbHdr  &db();
-	L1FileRec   *recs();
-	::DMAData    GetItem( const char *, const char * );
-	::DMAData    CopyItem( L1FileRec & );
-	Mutex       &mtx();
+	DMADbHdr  &db();
+	L1FileRec *recs();
+	::DMAData  GetItem( const char *, const char * );
+	::DMAData  CopyItem( L1FileRec & );
+	Mutex     &mtx();
 
 	// Helpers
 private:
