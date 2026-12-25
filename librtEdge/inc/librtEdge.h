@@ -102,7 +102,7 @@ typedef long rtEdge_Context;
 /** \brief The context number of an opened view to a Last Value Cache */
 typedef long LVC_Context;
 /** \brief The context number of an opened view to a DMAL1Cache / DMAL2Book */
-typedef long DMA_Context;
+typedef long DMADb_Context;
 /** \brief The context number of an opened view to a ChartDB process */
 typedef long CDB_Context;
 /** \brief The context number of an initialized Cockpit chanel */
@@ -926,7 +926,7 @@ typedef struct
 /**
  * \struct DMAL1Data
  * \brief Current (volatile) data for a single ticker from the DMAL1Cache
- * (Direct Exchange) returned from DMA_View()
+ * (Direct Exchange) returned from DMADb_View()
  */
 typedef struct {
    /** \brief DB record Input Channel Name(e.g., OPRA1, UQDF1) */
@@ -969,18 +969,46 @@ typedef struct {
    double      _dSnap;
 } DMAL1Data;
 
+/** 
+ * \struct DMAL2Data
+ * \brief Current (volatile) data for a single ticker from the DMAL2Book
+ * (Direct Exchange) returned from DMADb_View()
+ */
+typedef struct {
+   /** \brief DB record Input Channel Name(e.g., OPRA1, UQDF1) */
+   const char *_pChan;
+   /** \brief DB record Ticker name (e.g., EUR CURNCY or CSCO.OQ */
+   const char *_pTkr;
+   /** \brief Time when DB record was created in nanos since Epoch */
+   u_int64_t   _tCreate;
+   /** \brief Market Center */
+   char        _MktCtr;
+   /** \brief Number of Cache'd Price Levels */
+   int         _nPrcLvl;
+   /** \brief d/b Index */
+   u_int32_t   _dbIdx;
+   /** \brief DB record age - Time of last update */
+   double      _dAge;
+   /** \brief Top 10 Bids - TODO : Elastic */
+   DMAPrcLvl   _Bids[10];
+   /** \brief Top 10 Asks - TODO : Elastic */
+   DMAPrcLvl   _Asks[10];
+   /** \brief Time required to snap */
+   double      _dSnap;
+} DMAL2Data;
+
 /**
  * \struct DMADataAll
  * \brief Current (volatile) data for a ALL tickers from either DMAL1Cache or 
- * DMAL2Book returned from DMA_ViewAll() or DMA_SnapAll() and freed via
- * DMA_FreeAll().
+ * DMAL2Book returned from DMADb_ViewAll() or DMADb_SnapAll() and freed via
+ * DMADb_FreeAll().
  */
 typedef struct {
    /** \brief List of all DB record data from DMAL1Cache; List size = _nTkr */
    DMAL1Data *_L1;
-   /** \brief List of all DB record data from DMAL1Cache; List size = _nTkr */
-//   DMAL2Data *_L2;
-   /** \brief List size of _tkrs */
+   /** \brief List of all DB record data from DMAL2Book; List size = _nTkr */
+   DMAL2Data *_L2;
+   /** \brief List size of _L1 or _L2 */
    int      _nTkr;
    /** \brief Time required to snap entire DB into _L1 or _L2 */
    double   _dSnap;
@@ -1995,44 +2023,44 @@ void LVC_Destroy( LVC_Context cxt );
  * \brief Initialize the view on the DMAL1Cache
  *
  * \param pFile - DMAL1Cache filename
- * \return Initialized context for DMA_ViewAll(), DMA_View(), etc.
+ * \return Initialized context for DMADb_ViewAll(), DMADb_View(), etc.
  */
-DMA_Context DMA_Initialize( const char *pFile );
+DMADb_Context DMADb_Initialize( const char *pFile );
 
 /**
  * \brief Query the DMAL1Cache for current (volatile) values for a single 
  * ( Channel, Ticker ) record.
  *
- * \param cxt - DMA Context from DMA_Initialize()
+ * \param cxt - DMA Context from DMADb_Initialize()
  * \param chan - Channel name 
  * \param tkr - Ticker name; Comma-separated for multiple tickers
  * \return Current cached values in an DMAL1Data struct
  */
-DMAL1Data DMA_View( DMA_Context cxt, const char *chan, const char *tkr );
+DMAL1Data DMADb_View( DMADb_Context cxt, const char *chan, const char *tkr );
 
 /**
  * \brief Query the DMAL1Cache for current (volatile) values of the entire database.
  *
- * -# Call DMA_FreeAll() when done with the data
+ * -# Call DMADb_FreeAll() when done with the data
  *
- * \param cxt - DMA Context from DMA_Initialize()
+ * \param cxt - DMA Context from DMADb_Initialize()
  * \return Current cached values of complete DB in DMADataAll struct
  */
-DMADataAll DMA_ViewAll( DMA_Context cxt );
+DMADataAll DMADb_ViewAll( DMADb_Context cxt );
 
 /**
- * \brief Release resources associated with last call to DMA_ViewAll()
+ * \brief Release resources associated with last call to DMADb_ViewAll()
  *
- * \param data - DMADataAll struct returned from call to DMA_ViewAll()
+ * \param data - DMADataAll struct returned from call to DMADb_ViewAll()
  */
-void DMA_FreeAll( DMADataAll *data );
+void DMADb_FreeAll( DMADataAll *data );
 
 /**
  * \brief Destroy view on DMAL1Cache
  *
- * \param cxt - DMA Context from DMA_Initialize()
+ * \param cxt - DMA Context from DMADb_Initialize()
  */
-void DMA_Destroy( DMA_Context cxt );
+void DMADb_Destroy( DMADb_Context cxt );
 
 
 /**********************

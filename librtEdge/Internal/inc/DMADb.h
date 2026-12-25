@@ -187,10 +187,19 @@ public:
 
 	DMADbHdr   &db();
 	bool        IsL2();
-	L1FileRec  *L1();
-	::DMAL1Data GetItem( const char *, const char * );
-	::DMAL1Data CopyItem( L1FileRec & );
 	Mutex      &mtx();
+
+	// L1 Access
+
+	L1FileRec  *L1();
+	::DMAL1Data GetL1Item( const char *, const char * );
+	::DMAL1Data CopyL1Item( L1FileRec & );
+
+	// L2 Access
+
+	L2FileRec  *L2();
+	::DMAL2Data GetL2Item( const char *, const char * );
+	::DMAL2Data CopyL2Item( L2FileRec & );
 
 	// Helpers
 private:

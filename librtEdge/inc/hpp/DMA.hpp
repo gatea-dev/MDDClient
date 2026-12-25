@@ -23,6 +23,7 @@ class DMA;
 class Message;
 
 typedef std::vector<DMAL1Data>  DMAL1DataList; 
+typedef std::vector<DMAL2Data>  DMAL2DataList; 
 
 ////////////////////////////////////////////////
 //
@@ -49,7 +50,8 @@ public:
 	DMAAll( DMA &dma ):
 	   _dma( dma ),
 	   _msgs(),
-	   _L1()
+	   _L1(),
+	   _L2()
 	{
 	   ::memset( &_all, 0, sizeof( _all ) );
 	}
@@ -88,9 +90,19 @@ public:
 	 *
 	 * \return Array of ::DMAL1Data
 	 */
-	DMAL1DataList &native()
+	DMAL1DataList &L1()
 	{
 	   return _L1;
+	}
+
+	/** 
+	 * \brief Return array of ::DMAL2Data
+	 *
+	 * \return Array of ::DMAL2Data
+	 */
+	DMAL2DataList &L2()
+	{
+	   return _L2;
 	}
 
 	/**
@@ -100,7 +112,7 @@ public:
 	 */
 	size_t Size()
 	{
-	   return _L1.size();
+	   return gmax( _L1.size(), _L2.size() );
 	}
 
 	/**
@@ -119,7 +131,8 @@ public:
 	   for ( size_t i=0; i<Size(); delete _msgs[i++] );
 	   _msgs.clear();
 	   _L1.clear();
-	   ::DMA_FreeAll( &_all );
+	   _L2.clear();
+	   ::DMADb_FreeAll( &_all );
 	   ::memset( &_all, 0, sizeof( _all ) );
 	}
 
@@ -130,17 +143,28 @@ public:
 	 * \param la - DMADataAll sampled from live cache
 	 * \return this
 	 */
-	DMAAll &Set( DMA_Context cxt, ::DMADataAll la )
+	DMAAll &Set( DMADb_Context cxt, ::DMADataAll la )
 	{
 	   ::DMAL1Data *L1 = la._L1;
+	   ::DMAL2Data *L2 = la._L2;
 	   Message     *msg;
 
 	   reset();
 	   _all = la;
-	   for ( int i=0; L1 && i<la._nTkr; i++ ) {
-	      _L1.push_back( L1[i] );
+	   for ( int i=0; i<la._nTkr; i++ ) {
 	      msg = new Message( cxt );
-	      msg->Set( &L1[i] );
+	      if ( L1 ) {
+	         _L1.push_back( L1[i] );
+	         msg->Set( &L1[i] );
+	      }
+	      else {
+	         _L2.push_back( L2[i] );
+/*
+ * TODO ...
+ *
+	         msg->Set( &L2[i] );
+ */
+	      }
 	      _msgs.push_back( msg );
 	   }
 	   return *this;
@@ -168,6 +192,7 @@ private:
 	DMA          &_dma;
 	Messages      _msgs;
 	DMAL1DataList _L1;
+	DMAL2DataList _L2;
 	::DMADataAll  _all;
 
 };  // class DMAAll
@@ -198,21 +223,21 @@ public:
 	 */
 	DMA( const char *pFile ) :
 	   _file( pFile ),
-	   _cxt( (DMA_Context)0 ),
+	   _cxt( (DMADb_Context)0 ),
 	   _qryMtx(),
 	   _msg( (Message *)0 )
 	{
-	   _cxt = ::DMA_Initialize( pFile );
+	   _cxt = ::DMADb_Initialize( pFile );
 	   _msg = new Message( _cxt, true );
 	}
 
 	virtual ~DMA()
 	{
 	   if ( _cxt )
-	      ::DMA_Destroy( _cxt );
+	      ::DMADb_Destroy( _cxt );
 	   if ( _msg )
 	       delete _msg;
-	   _cxt = (DMA_Context)0;
+	   _cxt = (DMADb_Context)0;
 	   _msg = (Message *)0;
 	}
 
@@ -221,11 +246,11 @@ public:
 	// Access
 	////////////////////////////////////
 	/**
-	 * \brief Returns DMA_Context associated with this read-only viewer
+	 * \brief Returns DMADb_Context associated with this read-only viewer
 	 *
-	 * \return DMA_Context associated with this read-only viewer
+	 * \return DMADb_Context associated with this read-only viewer
 	 */
-	DMA_Context cxt()
+	DMADb_Context cxt()
 	{
 	   return _cxt;
 	}
@@ -278,7 +303,7 @@ public:
 	   DMAL1Data  dma;
 	   Message *rtn;
 
-	   dma = ::DMA_View( _cxt, chan, tkr );
+	   dma = ::DMADb_View( _cxt, chan, tkr );
 	   rtn = (Message *)0;
 	   if ( dma._pTkr )
 	      rtn = &_msg->Set( &dma );
@@ -315,7 +340,7 @@ public:
 	   Locker lck( _qryMtx );
 
 	   dst.reset();
-	   return dst.Set( _cxt, ::DMA_ViewAll( _cxt ) );
+	   return dst.Set( _cxt, ::DMADb_ViewAll( _cxt ) );
 	}
 
 	////////////////////////
@@ -323,7 +348,7 @@ public:
 	////////////////////////
 private:
 	std::string _file;
-	DMA_Context _cxt;
+	DMADb_Context _cxt;
 	Mutex       _qryMtx;
 	Message    *_msg;
 

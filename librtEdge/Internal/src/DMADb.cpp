@@ -60,11 +60,22 @@ DMADbHdr &DMADb::db()
    rtn = (DMADbHdr *)data();
    return *rtn;
 }
+
 bool DMADb::IsL2()
 {
    return db()._bL2;
 }
 
+Mutex &DMADb::mtx()
+{
+   return _mtx;
+}
+
+
+
+////////////////////////////////////////////
+// L1 Access
+////////////////////////////////////////////
 L1FileRec *DMADb::L1()
 {
    L1FileRec *rdb;
@@ -79,7 +90,7 @@ L1FileRec *DMADb::L1()
    return rdb;
 }
 
-::DMAL1Data DMADb::GetItem( const char *chan, const char *tkr )
+::DMAL1Data DMADb::GetL1Item( const char *chan, const char *tkr )
 {
    Locker           lck( _mtx );
    ::DMAL1Data      d;
@@ -94,12 +105,12 @@ L1FileRec *DMADb::L1()
    ::memset( &d, 0, sizeof( d ) );
    if ( (rdb=L1()) && (it=_recs.find( s )) != _recs.end() ) {
       nr = (*it).second;
-      d  = CopyItem( rdb[nr] ); 
+      d  = CopyL1Item( rdb[nr] ); 
    }
    return d;
 }
 
-::DMAL1Data DMADb::CopyItem( L1FileRec &r )
+::DMAL1Data DMADb::CopyL1Item( L1FileRec &r )
 {
    DMADbHdr   &h = db();
    ::DMAL1Data d;
@@ -131,9 +142,77 @@ L1FileRec *DMADb::L1()
    return d;
 }
 
-Mutex &DMADb::mtx()
+
+////////////////////////////////////////////
+// L2 Access
+////////////////////////////////////////////
+L2FileRec *DMADb::L2()
 {
-   return _mtx;
+   L2FileRec *rdb;
+   char      *cp;
+
+   rdb = (L2FileRec *)0;
+   if ( IsL2() ) {
+      cp  = data();
+      cp += _hSz;
+      rdb = (L2FileRec *)cp;
+   }
+   return rdb;
+}
+
+::DMAL2Data DMADb::GetL2Item( const char *chan, const char *tkr )
+{
+   Locker           lck( _mtx );
+   ::DMAL2Data      d;
+   L2FileRec       *rdb;
+   int              nr;
+   string           s;
+   RecMap::iterator it;
+
+   // 1) Initialize return shit
+
+   s   = MapKey( chan, tkr );
+   ::memset( &d, 0, sizeof( d ) );
+   if ( (rdb=L2()) && (it=_recs.find( s )) != _recs.end() ) {
+      nr = (*it).second;
+      d  = CopyL2Item( rdb[nr] ); 
+   }
+   return d;
+}
+
+::DMAL2Data DMADb::CopyL2Item( L2FileRec &r )
+{
+   DMADbHdr   &h = db();
+   ::DMAL2Data d;
+   DMAPrcLvl  *bdb, *adb;
+   u_int64_t   tNs;
+   char       *cp;
+   int         i, nc;
+
+   ::memset( &d, 0, sizeof( d ) );
+   nc          = r._ChanID;
+   d._pChan    = h._dma[nc]._name;
+   d._pTkr     = r._Symbol;
+   d._tCreate  = r._tCreate;
+   d._MktCtr   = r._MktCtr;
+   d._dbIdx    = r._dbIdx;
+   d._nPrcLvl  = r._nPrcLvl;
+   /*
+    * Elastic in File; TOOD : Elastic in DMAL2Data
+    */
+   cp   = (char *)&r;
+   cp  += sizeof( L2FileRec );
+   bdb  = (DMAPrcLvl *)cp;
+   cp  += ( r._nPrcLvl * sizeof( DMAPrcLvl ) );
+   adb  = (DMAPrcLvl *)cp;
+   tNs  = 0;
+   for ( i=0; i<d._nPrcLvl; i++ ) {
+      d._Bids[i] = bdb[i];
+      d._Asks[i] = adb[i];
+      tNs        = gmax( tNs, gmax( bdb[i]._TimeNs, adb[i]._TimeNs ) );
+   }
+   d._dAge     = 0.0; // TODO : dNow() - tNs
+   return d;
 }
 
 

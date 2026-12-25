@@ -1099,7 +1099,7 @@ void LVC_Destroy( LVC_Context cxt )
 //////////////////////////////
 // Snapshot - DMAL1Cache
 //////////////////////////////
-DMA_Context DMA_Initialize( const char *pFile )
+DMADb_Context DMADb_Initialize( const char *pFile )
 {
    DMADb *qod;
    Logger  *lf;
@@ -1109,7 +1109,7 @@ DMA_Context DMA_Initialize( const char *pFile )
 
    _Touch();
    if ( (lf=Socket::_log) )
-      lf->logT( 3, "DMA_Initialize( %s )\n", pFile );
+      lf->logT( 3, "DMADb_Initialize( %s )\n", pFile );
 
    // 1) DMADb object
 
@@ -1119,7 +1119,7 @@ DMA_Context DMA_Initialize( const char *pFile )
    return rtn;
 }
 
-DMAL1Data DMA_View( DMA_Context cxt,
+DMAL1Data DMADb_View( DMADb_Context cxt,
                     const char   *chan,
                     const char   *tkr )
 {
@@ -1132,7 +1132,7 @@ DMAL1Data DMA_View( DMA_Context cxt,
 
    d0 = dNow();
    if ( (lf=Socket::_log) )
-      lf->logT( 3, "DMA_View( %s,%s )\n", chan, tkr );
+      lf->logT( 3, "DMADb_View( %s,%s )\n", chan, tkr );
 
    // Operation : Create, if not found
 
@@ -1140,13 +1140,13 @@ DMAL1Data DMA_View( DMA_Context cxt,
    rtn._pChan = chan;
    rtn._pTkr  = tkr;
    if ( (qod=_GetDMA( (int)cxt )) )
-      rtn = qod->GetItem( chan, tkr );
+      rtn = qod->GetL1Item( chan, tkr );
    d1         = dNow();
    rtn._dSnap = ( d1-d0 );
    return rtn;
 }
 
-DMADataAll DMA_ViewAll( DMA_Context cxt )
+DMADataAll DMADb_ViewAll( DMADb_Context cxt )
 {
    DMADb     *qod;
    Logger    *lf;
@@ -1157,7 +1157,7 @@ DMADataAll DMA_ViewAll( DMA_Context cxt )
 
    d0 = dNow();
    if ( (lf=Socket::_log) )
-      lf->logT( 3, "DMA_SnapAll()\n" );
+      lf->logT( 3, "DMADb_SnapAll()\n" );
    ::memset( &rtn, 0, sizeof( rtn ) );
    if ( !(qod=_GetDMA( (int)cxt )) )
       return rtn;
@@ -1176,7 +1176,7 @@ DMADataAll DMA_ViewAll( DMA_Context cxt )
    L1  = ( rdb && sz ) ? new DMAL1Data[sz] : rtn._L1;
    for ( i=0; L1 && i<sz; i++ ) {
       d2       = dNow();
-      d        = qod->CopyItem( rdb[i] );
+      d        = qod->CopyL1Item( rdb[i] );
       d3       = dNow();
       d._dSnap = ( d3-d2 );
       L1[i]   = d;
@@ -1188,7 +1188,7 @@ DMADataAll DMA_ViewAll( DMA_Context cxt )
    return rtn;
 }
 
-void DMA_FreeAll( DMADataAll *d )
+void DMADb_FreeAll( DMADataAll *d )
 {
    if ( d ) {
       if ( d->_nTkr && d->_L1 )
@@ -1198,7 +1198,7 @@ void DMA_FreeAll( DMADataAll *d )
    }
 }
 
-void DMA_Destroy( DMA_Context cxt )
+void DMADb_Destroy( DMADb_Context cxt )
 {
    Logger            *lf;
    DMADbMap::iterator it;
@@ -1213,7 +1213,7 @@ void DMA_Destroy( DMA_Context cxt )
    // Logging
 
    if ( (lf=Socket::_log) )
-      lf->logT( 3, "DMA_Destroy() Done!!\n" );
+      lf->logT( 3, "DMADb_Destroy() Done!!\n" );
 }
 
 
