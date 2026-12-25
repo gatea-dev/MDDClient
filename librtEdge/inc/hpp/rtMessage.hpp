@@ -17,7 +17,7 @@
 *     30 OCT 2022 jcs  Build 60: rtFld_vector
 *      6 DEC 2023 jcs  Build 67: volatile GetField()
 *      6 MAR 2026 jcs  Build 78: Dump() : flds / bytes
-*      8 DEC 2026 jcs  Build 80: DMAL1
+*      8 DEC 2026 jcs  Build 80: DMA
 *
 *  (c) 1994-2026, Gatea Ltd.
 ******************************************************************************/
@@ -32,8 +32,8 @@ namespace RTEDGE
 
 // Forward Declarations
 
-class DMAL1;
-class DMAL1All;
+class DMA;
+class DMAAll;
 class LVC;
 class LVCAll;
 class Message;
@@ -59,8 +59,8 @@ typedef std::vector<Message *>     Messages;
  */
 class Message : public rtEdge
 {
-friend class DMAL1;
-friend class DMAL1All;
+friend class DMA;
+friend class DMAAll;
 friend class LVC;
 friend class LVCAll;
 friend class PubChannel;
@@ -82,7 +82,7 @@ protected:
 	   _itr( -1 ),
 	   _data( (rtEdgeData *)0 ),
 	   _dataLVC( (LVCData *)0 ),
-	   _dataDMA( (DMAData *)0 ),
+	   _L1( (DMAL1Data *)0 ),
 	   _offsLVC(),
 	   _schema( (mddFieldList *)0 ),
 	   _dump(),
@@ -109,7 +109,7 @@ protected:
 	{
 	   _data    = data;
 	   _dataLVC = (LVCData *)0;
-	   _dataDMA = (DMAData *)0;
+	   _L1      = (DMAL1Data *)0;
 	   _schema  = schema;
 	   _offsLVC.clear();
 	   _BuildFidMap();
@@ -127,7 +127,7 @@ protected:
 	{
 	   _data    = (rtEdgeData *)0;
 	   _dataLVC = data;
-	   _dataDMA = (DMAData *)0;
+	   _L1      = (DMAL1Data *)0;
 	   _schema  = schema;
 	   _offsLVC.clear();
 	   reset();
@@ -137,13 +137,13 @@ protected:
 	/**
 	 * \brief Called by DMAl1 to reuse this message
 	 *
-	 * \param data - New DMAData struct
+	 * \param data - New DMAL1Data struct
 	 */ 
-	Message &Set( DMAData *data )
+	Message &Set( DMAL1Data *data )
 	{
 	   _data    = (rtEdgeData *)0;
 	   _dataLVC = (LVCData *)0;
-	   _dataDMA = data;
+	   _L1      = data;
 	   _schema  = (mddFieldList *)0;
 	   _offsLVC.clear();
 	   reset();
@@ -189,13 +189,13 @@ public:
 	}
 
 	/**
-	 * \brief Returns true if sourced from DMAL1Cache
+	 * \brief Returns true if sourced from DMACache
 	 *
-	 * \return true if source from DMAL1Cache
+	 * \return true if source from DMACache
 	 */
 	bool IsDMA()
 	{
-	   return( _dataDMA != (DMAData *)0 );
+	   return( _L1 != (DMAL1Data *)0 );
 	}
 
 	/**
@@ -406,13 +406,13 @@ public:
 	}
 
 	/**
-	 * \brief Returns underlying DMAData struct
+	 * \brief Returns underlying DMAL1Data struct
 	 *
-	 * \return Underlying DMAData struct
+	 * \return Underlying DMAL1Data struct
 	 */
-	DMAData &dataDMA()
+	DMAL1Data &dataDMA()
 	{
-	   return *_dataDMA;
+	   return *_L1;
 	}
 
 	/**
@@ -806,7 +806,7 @@ public:
 	         _fld.Set( *this, true, f );
 	      }
 	   }
-	   else if ( _dataDMA ) {
+	   else if ( _L1 ) {
 	      /*
 	       * Once per message
 	       */
@@ -840,7 +840,7 @@ private:
 	   rtFIELD  f;
 	   rtVALUE &v = f._val;
 	   mddBuf  &b = v._buf;
-	   DMAData &d = *_dataDMA;
+	   DMAL1Data &d = *_L1;
 
 	  /*******************************************************
 	   *
@@ -1031,7 +1031,7 @@ private:
 	int            _itr;
 	rtEdgeData    *_data;
 	LVCData       *_dataLVC;
-	DMAData       *_dataDMA;
+	DMAL1Data     *_L1;
 	rtFIELD        _fldsDMA[_NUM_DMA_FLDS];
 	IntMap         _offsLVC;
 	mddFieldList  *_schema;

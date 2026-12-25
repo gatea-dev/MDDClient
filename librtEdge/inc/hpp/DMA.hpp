@@ -1,15 +1,16 @@
 /******************************************************************************
 *
-*  DMAL1.hpp
-*     libMDDirect DMAL1Cache read-only access
+*  DMA.hpp
+*     libMDDirect DMAL1Cache / DMAL2Book read-only access
 *
 *  REVISION HISTORY:
 *      6 DEC 2026 jcs  Created.
+*     25 DEC 2026 jcs  Build 80: DMAL2Book
 *
 *  (c) 1994-2026, Gatea Ltd.
 ******************************************************************************/
-#ifndef __RTEDGE_DMAL1_H
-#define __RTEDGE_DMAL1_H
+#ifndef __RTEDGE_DMA_H
+#define __RTEDGE_DMA_H
 #include <librtEdge.h>
 #include <vector>
 
@@ -18,10 +19,10 @@ namespace RTEDGE
 
 // Forward declarations
 
-class DMAL1;
+class DMA;
 class Message;
 
-typedef std::vector<DMAData>  DMADataList; 
+typedef std::vector<DMAL1Data>  DMAL1DataList; 
 
 ////////////////////////////////////////////////
 //
@@ -30,30 +31,30 @@ typedef std::vector<DMAData>  DMADataList;
 ////////////////////////////////////////////////
 
 /**
- * \class DMAL1All
- * \brief Wrapper around DMAL1DataAll
+ * \class DMAAll
+ * \brief Wrapper around DMADataAll
  *
  */
-class DMAL1All
+class DMAAll
 {
 	////////////////////////////////////
 	// Constructor / Destructor
 	////////////////////////////////////
 public:
 	/** 
-	 * \brief Constructor - Initializes DMAL1 internals
+	 * \brief Constructor - Initializes DMA internals
 	 *
-	 * \param dma - DMAL1 instance
+	 * \param dma - DMA instance
 	 */
-	DMAL1All( DMAL1 &dma ):
+	DMAAll( DMA &dma ):
 	   _dma( dma ),
 	   _msgs(),
-	   _dList()
+	   _L1()
 	{
 	   ::memset( &_all, 0, sizeof( _all ) );
 	}
 
-	virtual ~DMAL1All()
+	virtual ~DMAAll()
 	{
 	   reset();
 	}
@@ -63,11 +64,11 @@ public:
 	// Access / Mutator
 	////////////////////////////////////
 	/** 
-	 * \brief Return DMAL1 sourcing us
+	 * \brief Return DMA sourcing us
 	 *
-	 * \return DMAL1 sourcing us
+	 * \return DMA sourcing us
 	 */
-	DMAL1 &native_dma()
+	DMA &native_dma()
 	{
 	   return _dma;
 	}
@@ -83,13 +84,13 @@ public:
 	}
 
 	/** 
-	 * \brief Return array of ::DMAData
+	 * \brief Return array of ::DMAL1Data
 	 *
-	 * \return Array of ::DMAData
+	 * \return Array of ::DMAL1Data
 	 */
-	DMADataList &native()
+	DMAL1DataList &native()
 	{
-	   return _dList;
+	   return _L1;
 	}
 
 	/**
@@ -99,7 +100,7 @@ public:
 	 */
 	size_t Size()
 	{
-	   return _dList.size();
+	   return _L1.size();
 	}
 
 	/**
@@ -117,29 +118,29 @@ public:
 	{
 	   for ( size_t i=0; i<Size(); delete _msgs[i++] );
 	   _msgs.clear();
-	   _dList.clear();
-	   ::DMAL1_FreeAll( &_all );
+	   _L1.clear();
+	   ::DMA_FreeAll( &_all );
 	   ::memset( &_all, 0, sizeof( _all ) );
 	}
 
 	/** 
-	 * \brief Set internal guts from DMAL1DataAll
+	 * \brief Set internal guts from DMADataAll
 	 *
-	 * \param cxt - DMAL1 context
+	 * \param cxt - DMA context
 	 * \param la - DMADataAll sampled from live cache
 	 * \return this
 	 */
-	DMAL1All &Set( DMAL1_Context cxt, ::DMADataAll la )
+	DMAAll &Set( DMA_Context cxt, ::DMADataAll la )
 	{
-	   ::DMAData *ddb = la._tkrs;
-	   Message   *msg;
+	   ::DMAL1Data *L1 = la._L1;
+	   Message     *msg;
 
 	   reset();
 	   _all = la;
-	   for ( int i=0; i<la._nTkr; i++ ) {
-	      _dList.push_back( ddb[i] );
+	   for ( int i=0; L1 && i<la._nTkr; i++ ) {
+	      _L1.push_back( L1[i] );
 	      msg = new Message( cxt );
-	      msg->Set( &ddb[i] );
+	      msg->Set( &L1[i] );
 	      _msgs.push_back( msg );
 	   }
 	   return *this;
@@ -164,54 +165,54 @@ private:
 	// Private Members
 	////////////////////////
 private:
-	DMAL1       &_dma;
-	Messages     _msgs;
-	DMADataList  _dList;
-	::DMADataAll _all;
+	DMA          &_dma;
+	Messages      _msgs;
+	DMAL1DataList _L1;
+	::DMADataAll  _all;
 
-};  // class DMAL1All
+};  // class DMAAll
 
 
 
 ////////////////////////////////////////////////
 //
-//        c l a s s   D M A L 1
+//           c l a s s   D M A 
 //
 ////////////////////////////////////////////////
 
 /**
- * \class DMAL1
- * \brief Read-only view on DMAL1Cache file
+ * \class DMA
+ * \brief Read-only view on DMAL1Cache / DMAL2Book file
  *
  */
-class DMAL1 : public rtEdge
+class DMA : public rtEdge
 {
 	////////////////////////////////////
 	// Constructor / Destructor
 	////////////////////////////////////
 public:
 	/**
-	 * \brief Constructor.  Initializes DMAL1 internals
+	 * \brief Constructor.  Initializes DMA internals
 	 * 
-	 * \param pFile - DMAL1 filename
+	 * \param pFile - DMA filename
 	 */
-	DMAL1( const char *pFile ) :
+	DMA( const char *pFile ) :
 	   _file( pFile ),
-	   _cxt( (DMAL1_Context)0 ),
+	   _cxt( (DMA_Context)0 ),
 	   _qryMtx(),
 	   _msg( (Message *)0 )
 	{
-	   _cxt = ::DMAL1_Initialize( pFile );
+	   _cxt = ::DMA_Initialize( pFile );
 	   _msg = new Message( _cxt, true );
 	}
 
-	virtual ~DMAL1()
+	virtual ~DMA()
 	{
 	   if ( _cxt )
-	      ::DMAL1_Destroy( _cxt );
+	      ::DMA_Destroy( _cxt );
 	   if ( _msg )
 	       delete _msg;
-	   _cxt = (DMAL1_Context)0;
+	   _cxt = (DMA_Context)0;
 	   _msg = (Message *)0;
 	}
 
@@ -220,19 +221,19 @@ public:
 	// Access
 	////////////////////////////////////
 	/**
-	 * \brief Returns DMAL1_Context associated with this read-only viewer
+	 * \brief Returns DMA_Context associated with this read-only viewer
 	 *
-	 * \return DMAL1_Context associated with this read-only viewer
+	 * \return DMA_Context associated with this read-only viewer
 	 */
-	DMAL1_Context cxt()
+	DMA_Context cxt()
 	{
 	   return _cxt;
 	}
 
 	/**
-	 * \brief Returns DMAL1 filename
+	 * \brief Returns DMA filename
 	 *
-	 * \return DMAL1 filename
+	 * \return DMA filename
 	 */
 	const char *pFilename()
 	{
@@ -253,7 +254,7 @@ public:
 	// Query - One Ticker
 	////////////////////////////////////
 	/**
-	 * \brief Query DMAL1Cache for current values for spcecific ticker.
+	 * \brief Query DMAL1Cache / DMAL2Book for current values for spcecific ticker.
 	 *
 	 * \param chan - Channel name (e.g. UQDF.1)
 	 * \param tkr - Ticker name (e.g. AAPL)
@@ -266,7 +267,7 @@ public:
 	}
 
 	/**
-	 * \brief Query DMAL1Cache for current values for spcecific ticker.
+	 * \brief Query DMAL1Cache / DMAL2Book for current values for spcecific ticker.
 	 *
 	 * \param chan - Channel name (e.g. UQDF.1)
 	 * \param tkr - Ticker name (e.g. AAPL)
@@ -274,10 +275,10 @@ public:
 	 */
 	Message *View( const char *chan, const char *tkr )
 	{
-	   DMAData  dma;
+	   DMAL1Data  dma;
 	   Message *rtn;
 
-	   dma = ::DMAL1_View( _cxt, chan, tkr );
+	   dma = ::DMA_View( _cxt, chan, tkr );
 	   rtn = (Message *)0;
 	   if ( dma._pTkr )
 	      rtn = &_msg->Set( &dma );
@@ -288,33 +289,33 @@ public:
 	// Query - All
 	////////////////////////////////////
 	/**
-	 * \brief Query DMAL1Cache for current values for ALL tickers
+	 * \brief Query DMAL1Cache / DMAL2Book for current values for ALL tickers
 	 *
 	 * This method may be called simultaneously by multiple threads. 
 	 *
-	 * \param dst : User-supplied DMAL1All instance to hold DMAL1Cache Values
+	 * \param dst : User-supplied DMAAll instance to hold DMA Values
 	 * \return dst
 	 * \see ViewAll()
 	 */
-	DMAL1All &SnapAll( DMAL1All &dst )
+	DMAAll &SnapAll( DMAAll &dst )
 	{
 	   return ViewAll( dst );
 	}
 
 	/**
-	 * \brief Query DMAL1Cache for current values for ALL tickers
+	 * \brief Query DMAL1Cache / DMAL2Book for current values for ALL tickers
 	 *
 	 * This method may be called simultaneously by multiple threads. 
 	 *
-	 * \param dst : User-supplied DMAL1All instance to hold DMAL1Cache Values
+	 * \param dst : User-supplied DMAAll instance to hold DMA Values
 	 * \return dst
 	 */
-	DMAL1All &ViewAll( DMAL1All &dst )
+	DMAAll &ViewAll( DMAAll &dst )
 	{
 	   Locker lck( _qryMtx );
 
 	   dst.reset();
-	   return dst.Set( _cxt, ::DMAL1_ViewAll( _cxt ) );
+	   return dst.Set( _cxt, ::DMA_ViewAll( _cxt ) );
 	}
 
 	////////////////////////
@@ -322,12 +323,12 @@ public:
 	////////////////////////
 private:
 	std::string _file;
-	DMAL1_Context _cxt;
-	Mutex         _qryMtx;
-	Message      *_msg;
+	DMA_Context _cxt;
+	Mutex       _qryMtx;
+	Message    *_msg;
 
-};  // class DMAL1
+};  // class DMA
 
 } // namespace RTEDGE
 
-#endif // __RTEDGE_DMAL1_H 
+#endif // __RTEDGE_DMA_H 

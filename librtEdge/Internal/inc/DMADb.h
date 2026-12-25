@@ -1,7 +1,7 @@
 /******************************************************************************
 *
-*  DMAL1Db.h
-*     DMAL1Cache shared memory (file) layout and reader
+*  DMADb.h
+*     DMACache shared memory (file) layout and reader
 *
 *  REVISION HISTORY:
 *      5 DEC 2026 jcs  Created.
@@ -9,8 +9,8 @@
 *
 *  (c) 1994-2026, Gatea Ltd.
 ******************************************************************************/
-#ifndef __EDGLIB_DMAL1_DB_H
-#define __EDGLIB_DMAL1_DB_H
+#ifndef __EDGLIB_DMA_DB_H
+#define __EDGLIB_DMA_DB_H
 #include <EDG_Internal.h>
 #include <EDG_GLmmap.h>
 
@@ -25,7 +25,7 @@ namespace RTEDGE_PRIVATE
 {
 
 /////////////////////////////////////////
-// DMAL1Cache File layout
+// DMACache File layout
 /////////////////////////////////////////
 
 #pragma pack (push, 1)              // Byte Alignment
@@ -100,6 +100,14 @@ public:
 
 }; // class DMADbHdr
 
+class DMAL2DbHdr : public DMADbHdr
+{
+public:
+   u_int32_t _NumPrcLvl;
+// <T>       _recs[_MaxRecord];
+
+}; // class DMAL2DbHdr
+
 
 //////////////////////
 // Cached Record
@@ -136,13 +144,35 @@ public:
 
 }; // L1FileRec
 
+//////////////////////
+// Cached Record
+//////////////////////
+class L2FileRec
+{
+public:
+   /*
+    * Security Definition
+    */
+   char           _root[32];
+   char           _Symbol[31]; // _root + _MktCtr
+   char           _MktCtr;
+   int            _nPrcLvl;
+   u_int32_t      _dbIdx;
+   u_int32_t      _ChanID;
+   u_int64_t      _SecID;
+   u_int64_t      _tCreate;
+// dmaPrcLvl      _Bids[_nPrcLvl];
+// dmaPrcLvl      _Asks[_nPrcLvl];
+
+}; // L2FileRec
+
 #pragma pack(pop)
 
 
 /////////////////////////////////////////
-// DMAL1Cache memory-mapped file
+// DMACache memory-mapped file
 /////////////////////////////////////////
-class DMAL1Db : public RTEDGE_PRIVATE::GLmmap
+class DMADb : public RTEDGE_PRIVATE::GLmmap
 {
 protected:
 	RecMap _recs;
@@ -150,24 +180,25 @@ protected:
 
 	// Constructor / Destructor
 public:
-	DMAL1Db( const char * );
-	~DMAL1Db();
+	DMADb( const char * );
+	~DMADb();
 
 	// Access
 
-	DMADbHdr  &db();
-	L1FileRec *recs();
-	::DMAData  GetItem( const char *, const char * );
-	::DMAData  CopyItem( L1FileRec & );
-	Mutex     &mtx();
+	DMADbHdr   &db();
+	bool        IsL2();
+	L1FileRec  *L1();
+	::DMAL1Data GetItem( const char *, const char * );
+	::DMAL1Data CopyItem( L1FileRec & );
+	Mutex      &mtx();
 
 	// Helpers
 private:
 	void    Load();
 	string  MapKey( const char *, const char * );
 
-}; // class DMAL1Db
+}; // class DMADb
 
 } // namespace RTEDGE_PRIVATE
 
-#endif // __EDGLIB_DMAL1_DB_H
+#endif // __EDGLIB_DMA_DB_H

@@ -101,8 +101,8 @@ _CPP_BEGIN
 typedef long rtEdge_Context;
 /** \brief The context number of an opened view to a Last Value Cache */
 typedef long LVC_Context;
-/** \brief The context number of an opened view to a DMAL1Cache */
-typedef long DMAL1_Context;
+/** \brief The context number of an opened view to a DMAL1Cache / DMAL2Book */
+typedef long DMA_Context;
 /** \brief The context number of an opened view to a ChartDB process */
 typedef long CDB_Context;
 /** \brief The context number of an initialized Cockpit chanel */
@@ -924,9 +924,9 @@ typedef struct
 #pragma pack(pop)
 
 /**
- * \struct DMAData
+ * \struct DMAL1Data
  * \brief Current (volatile) data for a single ticker from the DMAL1Cache
- * (Direct Exchange) returned from DMAL1_View()
+ * (Direct Exchange) returned from DMA_View()
  */
 typedef struct {
    /** \brief DB record Input Channel Name(e.g., OPRA1, UQDF1) */
@@ -967,20 +967,22 @@ typedef struct {
    double      _Turnover;
    /** \brief Time required to snap */
    double      _dSnap;
-} DMAData;
+} DMAL1Data;
 
 /**
  * \struct DMADataAll
- * \brief Current (volatile) data for a ALL tickers from the Last Value
- * Cache returned from DMAL1_ViewAll() or DMAL1_SnapAll() and freed via
- * DMAL1_FreeAll().
+ * \brief Current (volatile) data for a ALL tickers from either DMAL1Cache or 
+ * DMAL2Book returned from DMA_ViewAll() or DMA_SnapAll() and freed via
+ * DMA_FreeAll().
  */
 typedef struct {
-   /** \brief List of all DB record data; List size = _nTkr */
-   DMAData *_tkrs;
+   /** \brief List of all DB record data from DMAL1Cache; List size = _nTkr */
+   DMAL1Data *_L1;
+   /** \brief List of all DB record data from DMAL1Cache; List size = _nTkr */
+//   DMAL2Data *_L2;
    /** \brief List size of _tkrs */
    int      _nTkr;
-   /** \brief Time required to snap entire DB into _tkrs */
+   /** \brief Time required to snap entire DB into _L1 or _L2 */
    double   _dSnap;
 } DMADataAll;
 
@@ -1993,44 +1995,44 @@ void LVC_Destroy( LVC_Context cxt );
  * \brief Initialize the view on the DMAL1Cache
  *
  * \param pFile - DMAL1Cache filename
- * \return Initialized context for DMAL1_ViewAll(), DMAL1_View(), etc.
+ * \return Initialized context for DMA_ViewAll(), DMA_View(), etc.
  */
-DMAL1_Context DMAL1_Initialize( const char *pFile );
+DMA_Context DMA_Initialize( const char *pFile );
 
 /**
  * \brief Query the DMAL1Cache for current (volatile) values for a single 
  * ( Channel, Ticker ) record.
  *
- * \param cxt - DMA Context from DMAL1_Initialize()
+ * \param cxt - DMA Context from DMA_Initialize()
  * \param chan - Channel name 
  * \param tkr - Ticker name; Comma-separated for multiple tickers
- * \return Current cached values in an DMAData struct
+ * \return Current cached values in an DMAL1Data struct
  */
-DMAData DMAL1_View( DMAL1_Context cxt, const char *chan, const char *tkr );
+DMAL1Data DMA_View( DMA_Context cxt, const char *chan, const char *tkr );
 
 /**
  * \brief Query the DMAL1Cache for current (volatile) values of the entire database.
  *
- * -# Call DMAL1_FreeAll() when done with the data
+ * -# Call DMA_FreeAll() when done with the data
  *
- * \param cxt - DMA Context from DMAL1_Initialize()
+ * \param cxt - DMA Context from DMA_Initialize()
  * \return Current cached values of complete DB in DMADataAll struct
  */
-DMADataAll DMAL1_ViewAll( DMAL1_Context cxt );
+DMADataAll DMA_ViewAll( DMA_Context cxt );
 
 /**
- * \brief Release resources associated with last call to DMAL1_ViewAll()
+ * \brief Release resources associated with last call to DMA_ViewAll()
  *
- * \param data - DMADataAll struct returned from call to DMAL1_ViewAll()
+ * \param data - DMADataAll struct returned from call to DMA_ViewAll()
  */
-void DMAL1_FreeAll( DMADataAll *data );
+void DMA_FreeAll( DMADataAll *data );
 
 /**
  * \brief Destroy view on DMAL1Cache
  *
- * \param cxt - DMA Context from DMAL1_Initialize()
+ * \param cxt - DMA Context from DMA_Initialize()
  */
-void DMAL1_Destroy( DMAL1_Context cxt );
+void DMA_Destroy( DMA_Context cxt );
 
 
 /**********************
@@ -2434,7 +2436,7 @@ _CPP_END
 #include <hpp/rtMessage.hpp>
 #include <hpp/Schema.hpp>
 #include <hpp/ChartDB.hpp>
-#include <hpp/DMAL1.hpp>
+#include <hpp/DMA.hpp>
 #include <hpp/LVC.hpp>
 #include <hpp/ByteStream.hpp>
 #include <hpp/Chain.hpp>

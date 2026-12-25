@@ -4,6 +4,7 @@
 *
 *  REVISION HISTORY:
 *      8 DEC 2026 jcs  Created (from LVCDump.cpp)
+*     25 DEC 2026 jcs  Build 80: L1 / L2 
 *
 *  (c) 1994-2026, Gatea Ltd.
 ******************************************************************************/
@@ -39,7 +40,7 @@ const char *DMADumpID()
 
 static void _DumpOne( Message *msg, Ints &fids )
 {
-   DMAData    &ld  = msg->dataDMA();
+   DMAL1Data  &ld  = msg->dataDMA();
    const char *svc = msg->Service();
    const char *tkr = msg->Ticker();
    const char *pt;
@@ -124,7 +125,7 @@ int main( int argc, char **argv )
    bCfg = ( argc < 2 ) || ( argc > 1 && !::strcmp( argv[1], "--config" ) );
    if ( bCfg ) {
       s  = "Usage: %s \\ \n";
-      s += "       [ -db      <DMAL1Cache filename> ] \\ \n";
+      s += "       [ -db      <DMACache filename> ] \\ \n";
       s += "       [ -ty      <DUMP   LATENCY> ] \\ \n";
       s += "       [ -s       <Service> ] \\ \n";
       s += "       [ -t       <Ticker : CSV, filename or * for all> ] \\ \n";
@@ -199,14 +200,14 @@ int main( int argc, char **argv )
    /////////////////////
    // LATENCY is special
    /////////////////////
-   DMAL1    dma( svr );
-   DMAL1All dstAll( dma );
+   DMA      dma( svr );
+   DMAAll dstAll( dma );
    Message *msg;
 
    if ( !::strcmp( cmd, "LATENCY" ) ) {
       double    d0 = rtEdge::TimeNs();
       double    d1  = dma.TimeNs();
-      DMAL1All &all = dma.ViewAll( dstAll );
+      DMAAll   &all = dma.ViewAll( dstAll );
       Messages &mdb = all.msgs();
       double    d2  = dma.TimeNs();
       double    a1  = 1000.0 * ( d1-d0 );
@@ -247,7 +248,7 @@ int main( int argc, char **argv )
     * Dump All, else Pick 'em
     */
    if ( bAllS || bAllT ) {
-      DMAL1All &all = dma.ViewAll( dstAll );
+      DMAAll   &all = dma.ViewAll( dstAll );
       Messages &mdb = all.msgs();
       int       nb  = all.Size();
       size_t    nt  = mdb.size();

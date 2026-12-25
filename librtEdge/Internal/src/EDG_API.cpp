@@ -31,7 +31,7 @@
 *     14 JAN 2024 jcs  Build 67: No mo OFF_T
 *     26 JUN 2024 jcs  Build 72: LVC_SetFilter( flds, svcs )
 *     19 FEB 2025 jcs  Build 75: Cockpit_Destroy : Kill thread first; rtEdge_ClockNs()
-*      5 DEC 2026 jcs  Build 80: DMAL1Db; Thread-safe xxx_Initialize()
+*      5 DEC 2026 jcs  Build 80: DMADb; Thread-safe xxx_Initialize()
 *
 *  (c) 1994-2026, Gatea Ltd.
 ******************************************************************************/
@@ -79,7 +79,7 @@ public:
 typedef hash_map<int, EdgChannel *>       EdgChanMap;
 typedef hash_map<int, PubChannel *>       PubChanMap;
 typedef hash_map<int, LVCDef *>           LVCDefMap;
-typedef hash_map<int, DMAL1Db *>          DMAL1DbMap;
+typedef hash_map<int, DMADb *>            DMADbMap;
 typedef hash_map<int, GLchtDb *>          ChartDbMap;
 typedef hash_map<int, Cockpit *>          CockpitMap;
 typedef hash_map<int, Thread *>           ThreadMap;
@@ -88,7 +88,7 @@ typedef hash_map<string, MDDirectStats *> MDDStatMap;
 static EdgChanMap     _subs;
 static PubChanMap     _pubs;
 static LVCDefMap      _lvc;
-static DMAL1DbMap     _dma;
+static DMADbMap       _dma;
 static ChartDbMap     _cdb;
 static CockpitMap     _cock;
 static ThreadMap      _work;
@@ -152,14 +152,14 @@ static LVCDef *_GetLVC( int cxt )
    return rc;
 }
 
-static DMAL1Db  *_GetDMA( int cxt )
+static DMADb  *_GetDMA( int cxt )
 {
-   DMAL1DbMap          &edb = _dma;
-   DMAL1DbMap::iterator it;
-   DMAL1Db             *rc;
+   DMADbMap          &edb = _dma;
+   DMADbMap::iterator it;
+   DMADb             *rc;
 
    it = edb.find( cxt );
-   rc = ( it != edb.end() ) ? (*it).second : (DMAL1Db *)0;
+   rc = ( it != edb.end() ) ? (*it).second : (DMADb *)0;
    return rc;
 }
 
@@ -1099,9 +1099,9 @@ void LVC_Destroy( LVC_Context cxt )
 //////////////////////////////
 // Snapshot - DMAL1Cache
 //////////////////////////////
-DMAL1_Context DMAL1_Initialize( const char *pFile )
+DMA_Context DMA_Initialize( const char *pFile )
 {
-   DMAL1Db *qod;
+   DMADb *qod;
    Logger  *lf;
    long     rtn;
 
@@ -1109,30 +1109,30 @@ DMAL1_Context DMAL1_Initialize( const char *pFile )
 
    _Touch();
    if ( (lf=Socket::_log) )
-      lf->logT( 3, "DMAL1_Initialize( %s )\n", pFile );
+      lf->logT( 3, "DMA_Initialize( %s )\n", pFile );
 
-   // 1) DMAL1Db object
+   // 1) DMADb object
 
    rtn       = ATOMIC_INC( &_nCxt );
-   qod       = new DMAL1Db( pFile );
+   qod       = new DMADb( pFile );
    _dma[rtn] = qod;
    return rtn;
 }
 
-DMAData DMAL1_View( DMAL1_Context cxt,
+DMAL1Data DMA_View( DMA_Context cxt,
                     const char   *chan,
                     const char   *tkr )
 {
-   DMAL1Db *qod;
-   Logger  *lf;
-   DMAData  rtn;
-   double   d0, d1;
+   DMADb    *qod;
+   Logger   *lf;
+   DMAL1Data rtn;
+   double    d0, d1;
 
    // Logging; Find GLlvcDb
 
    d0 = dNow();
    if ( (lf=Socket::_log) )
-      lf->logT( 3, "DMAL1_View( %s,%s )\n", chan, tkr );
+      lf->logT( 3, "DMA_View( %s,%s )\n", chan, tkr );
 
    // Operation : Create, if not found
 
@@ -1146,18 +1146,18 @@ DMAData DMAL1_View( DMAL1_Context cxt,
    return rtn;
 }
 
-DMADataAll DMAL1_ViewAll( DMAL1_Context cxt )
+DMADataAll DMA_ViewAll( DMA_Context cxt )
 {
-   DMAL1Db   *qod;
+   DMADb     *qod;
    Logger    *lf;
    DMADataAll rtn;
    double     d0, d1, d2, d3;
 
-   // Logging; Find DMAL1Db
+   // Logging; Find DMADb
 
    d0 = dNow();
    if ( (lf=Socket::_log) )
-      lf->logT( 3, "DMAL1_SnapAll()\n" );
+      lf->logT( 3, "DMA_SnapAll()\n" );
    ::memset( &rtn, 0, sizeof( rtn ) );
    if ( !(qod=_GetDMA( (int)cxt )) )
       return rtn;
@@ -1169,40 +1169,40 @@ DMADataAll DMAL1_ViewAll( DMAL1_Context cxt )
    DMADbHdr  &h   = qod->db();
    L1FileRec *rdb;
    u_int64_t  i, sz;
-   DMAData   *tkrs, d;
+   DMAL1Data *L1, d;
 
-   rdb  = qod->recs();
-   sz   = h._NumRecord;
-   tkrs = sz ? new DMAData[sz] : rtn._tkrs;
-   for ( i=0; tkrs && i<sz; i++ ) {
+   rdb = qod->L1();
+   sz  = h._NumRecord;
+   L1  = ( rdb && sz ) ? new DMAL1Data[sz] : rtn._L1;
+   for ( i=0; L1 && i<sz; i++ ) {
       d2       = dNow();
       d        = qod->CopyItem( rdb[i] );
       d3       = dNow();
       d._dSnap = ( d3-d2 );
-      tkrs[i]  = d;
+      L1[i]   = d;
    }
    d1         = dNow();
-   rtn._tkrs  = tkrs;
+   rtn._L1    = L1;
    rtn._nTkr  = i;
    rtn._dSnap = ( d1-d0 );
    return rtn;
 }
 
-void DMAL1_FreeAll( DMADataAll *d )
+void DMA_FreeAll( DMADataAll *d )
 {
    if ( d ) {
-      if ( d->_nTkr && d->_tkrs )
-         delete[] d->_tkrs;
+      if ( d->_nTkr && d->_L1 )
+         delete[] d->_L1;
       d->_nTkr = 0;
-      d->_tkrs = (DMAData *)0;
+      d->_L1   = (DMAL1Data *)0;
    }
 }
 
-void DMAL1_Destroy( DMAL1_Context cxt )
+void DMA_Destroy( DMA_Context cxt )
 {
-   Logger              *lf;
-   DMAL1DbMap::iterator it;
-   DMAL1Db             *qod;
+   Logger            *lf;
+   DMADbMap::iterator it;
+   DMADb             *qod;
 
    if ( (it=_dma.find( cxt )) != _dma.end() ) {
       qod = (*it).second;
@@ -1213,7 +1213,7 @@ void DMAL1_Destroy( DMAL1_Context cxt )
    // Logging
 
    if ( (lf=Socket::_log) )
-      lf->logT( 3, "DMAL1_Destroy() Done!!\n" );
+      lf->logT( 3, "DMA_Destroy() Done!!\n" );
 }
 
 

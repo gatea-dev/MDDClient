@@ -1,6 +1,6 @@
 /***************************************************************************** 
 *
-*  DMAL1Db.cpp
+*  DMADb.cpp
 *     DMAL1Cache shared memory (file) layout and reader
 *
 *  REVISION HISTORY:
@@ -16,14 +16,14 @@ static int _hSz  = sizeof( DMADbHdr );
 
 /////////////////////////////////////////////////////////////////////////////
 //
-//               c l a s s      D M A L 1 D b
+//                   c l a s s      D M A D b
 //
 /////////////////////////////////////////////////////////////////////////////
 
 ////////////////////////////////////////////
 // Constructor / Destructor
 ////////////////////////////////////////////
-DMAL1Db::DMAL1Db( const char *file ) :
+DMADb::DMADb( const char *file ) :
    GLmmap( (char *)file, (char *)0, 0, _hSz ),
    _recs(),
    _mtx()
@@ -43,7 +43,7 @@ DMAL1Db::DMAL1Db( const char *file ) :
       unmap();
 }
 
-DMAL1Db::~DMAL1Db()
+DMADb::~DMADb()
 {
    _recs.clear();
    GLmmap::Shutdown();
@@ -53,27 +53,36 @@ DMAL1Db::~DMAL1Db()
 ////////////////////////////////////////////
 // Access
 ////////////////////////////////////////////
-DMADbHdr &DMAL1Db::db()
+DMADbHdr &DMADb::db()
 {
    DMADbHdr *rtn;
 
    rtn = (DMADbHdr *)data();
    return *rtn;
 }
-
-L1FileRec *DMAL1Db::recs()
+bool DMADb::IsL2()
 {
-   char *cp;
-
-   cp  = data();
-   cp += _hSz;
-   return (L1FileRec *)cp;
+   return db()._bL2;
 }
 
-::DMAData DMAL1Db::GetItem( const char *chan, const char *tkr )
+L1FileRec *DMADb::L1()
+{
+   L1FileRec *rdb;
+   char      *cp;
+
+   rdb = (L1FileRec *)0;
+   if ( !IsL2() ) {
+      cp  = data();
+      cp += _hSz;
+      rdb = (L1FileRec *)cp;
+   }
+   return rdb;
+}
+
+::DMAL1Data DMADb::GetItem( const char *chan, const char *tkr )
 {
    Locker           lck( _mtx );
-   ::DMAData        d;
+   ::DMAL1Data      d;
    L1FileRec       *rdb;
    int              nr;
    string           s;
@@ -82,21 +91,20 @@ L1FileRec *DMAL1Db::recs()
    // 1) Initialize return shit
 
    s   = MapKey( chan, tkr );
-   rdb = recs();
    ::memset( &d, 0, sizeof( d ) );
-   if ( (it=_recs.find( s )) != _recs.end() ) {
+   if ( (rdb=L1()) && (it=_recs.find( s )) != _recs.end() ) {
       nr = (*it).second;
       d  = CopyItem( rdb[nr] ); 
    }
    return d;
 }
 
-::DMAData DMAL1Db::CopyItem( L1FileRec &r )
+::DMAL1Data DMADb::CopyItem( L1FileRec &r )
 {
-   DMADbHdr &h = db();
-   ::DMAData d;
-   u_int64_t tNs;
-   int       nc;
+   DMADbHdr   &h = db();
+   ::DMAL1Data d;
+   u_int64_t   tNs;
+   int         nc;
 
    ::memset( &d, 0, sizeof( d ) );
    nc          = r._ChanID;
@@ -123,7 +131,7 @@ L1FileRec *DMAL1Db::recs()
    return d;
 }
 
-Mutex &DMAL1Db::mtx()
+Mutex &DMADb::mtx()
 {
    return _mtx;
 }
@@ -132,7 +140,7 @@ Mutex &DMAL1Db::mtx()
 ////////////////////////////////////////////
 // Helpers
 ////////////////////////////////////////////
-void DMAL1Db::Load()
+void DMADb::Load()
 {
    Locker           lck( _mtx );
    DMADbHdr        &h = db();
@@ -145,8 +153,8 @@ void DMAL1Db::Load()
 
    // Walk thru L1FileRec's, storing Record Location
 
-   rdb = recs();
-   for ( i=0; i<(int)h._NumRecord; i++ ) {
+   rdb = L1();
+   for ( i=0; rdb && i<(int)h._NumRecord; i++ ) {
       r  = rdb[i];
       nc = r._ChanID;
       pc = h._dma[nc]._name;
@@ -158,7 +166,7 @@ void DMAL1Db::Load()
    }
 }
 
-string DMAL1Db::MapKey( const char *chan, const char *tkr )
+string DMADb::MapKey( const char *chan, const char *tkr )
 {
    string s;
 

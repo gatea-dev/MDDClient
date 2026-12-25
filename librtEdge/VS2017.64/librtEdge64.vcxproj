@@ -140,7 +140,7 @@
     <ClCompile Include="..\Internal\src\Buffer.cpp" />
     <ClCompile Include="..\Internal\src\Cockpit.cpp" />
     <ClCompile Include="..\Internal\src\RecCache.cpp" />
-    <ClCompile Include="..\Internal\src\DMAL1Db.cpp" />
+    <ClCompile Include="..\Internal\src\DMADb.cpp" />
     <ClCompile Include="..\Internal\src\EdgChannel.cpp" />
     <ClCompile Include="..\Internal\src\EDG_GLchtDb.cpp" />
     <ClCompile Include="..\Internal\src\EDG_GLlvcDb.cpp" />
