@@ -180,12 +180,59 @@ L2FileRec *DMADb::L2()
    return d;
 }
 
+static double _prc2dbl( dmaPrice &p )
+{
+   int8_t    exp = p._exponent;
+   double    r64, mul;
+   static double _muls[] = { 0.0000000001,
+                             0.000000001,
+                             0.00000001,
+                             0.0000001,
+                             0.000001,
+                             0.00001,
+                             0.0001,
+                             0.001,
+                             0.01,
+                             0.1,
+                             1.0,
+                             10.0,
+                             100.0,
+                             1000.0,
+                             10000.0,
+                             100000.0,
+                             1000000.0,
+                             10000000.0,
+                             100000000.0,
+                             1000000000.0,
+                             10000000000.0 };
+
+   // Handle exp between -10 and 10
+
+   exp += 10;
+   r64  = p._mantissa;
+   mul  = InRange( 0, (::int8_t)exp, 20 ) ? _muls[exp] : 1.0;
+   r64 *= mul;
+   return r64;
+}
+
+static DMAPrcLvl _dma2mdd( dmaPrcLvl d )
+{
+   dmaTimestamp &t = d._Time;
+   dmaPrice     &p = d._Price;
+   DMAPrcLvl     m;
+
+   m._Price  = p._bDouble ? p._dPrice : _prc2dbl( p );
+   m._Size   = d._size;
+   m._TimeNs = t._tExch;
+   return m;
+}
+
 ::DMAL2Data DMADb::CopyL2Item( L2FileRec &r )
 {
    DMADbHdr   &h = db();
    ::DMAL2Data d;
-   DMAPrcLvl  *bdb, *adb;
-   u_int64_t   tNs;
+   DMAPrcLvl   b, a;
+   dmaPrcLvl  *bdb, *adb;
    char       *cp;
    int         i, nc;
 
@@ -202,16 +249,17 @@ L2FileRec *DMADb::L2()
     */
    cp   = (char *)&r;
    cp  += sizeof( L2FileRec );
-   bdb  = (DMAPrcLvl *)cp;
-   cp  += ( r._nPrcLvl * sizeof( DMAPrcLvl ) );
-   adb  = (DMAPrcLvl *)cp;
-   tNs  = 0;
+   bdb  = (dmaPrcLvl *)cp;
+   cp  += ( r._nPrcLvl * sizeof( dmaPrcLvl ) );
+   adb  = (dmaPrcLvl *)cp;
    for ( i=0; i<d._nPrcLvl; i++ ) {
-      d._Bids[i] = bdb[i];
-      d._Asks[i] = adb[i];
-      tNs        = gmax( tNs, gmax( bdb[i]._TimeNs, adb[i]._TimeNs ) );
+      b          = _dma2mdd( bdb[i] );
+      a          = _dma2mdd( adb[i] );
+      d._Asks[i] = b;
+      d._Bids[i] = a;
+      d._TimeNs  = gmax( d._TimeNs, gmax( b._TimeNs, a._TimeNs ) );
    }
-   d._dAge     = 0.0; // TODO : dNow() - tNs
+   d._dAge     = 0.0; // TODO : dNow() - d._TimeNs
    return d;
 }
 

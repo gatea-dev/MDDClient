@@ -266,6 +266,16 @@ public:
 	}
 
 	/**
+	 * \brief Return true if DMA d/b file is DMAL2Book; false if DMAL1Cache
+	 *
+	 * \return true if DMA d/b file is DMAL2Book; false if DMAL1Cache
+	 */
+	bool IsL2()
+	{
+	   return ::DMADb_IsL2( _cxt );
+	}
+
+	/**
 	 * \brief Returns Query Mutex
 	 *
 	 * \return Query Mutex
@@ -279,34 +289,40 @@ public:
 	// Query - One Ticker
 	////////////////////////////////////
 	/**
-	 * \brief Query DMAL1Cache / DMAL2Book for current values for spcecific ticker.
+	 * \brief Query DMAL1Cache for current values for spcecific ticker.
 	 *
 	 * \param chan - Channel name (e.g. UQDF.1)
 	 * \param tkr - Ticker name (e.g. AAPL)
 	 * \return Current values in Message
-	 * \see View()
 	 */
-	Message *Snap( const char *chan, const char *tkr )
+	Message *L1Snap( const char *chan, const char *tkr )
 	{
-	   return View( chan, tkr );
+	   DMAL1Data l1;
+	   Message  *rtn;
+
+	   l1 = ::DMAL1_Snap( _cxt, chan, tkr );
+	   rtn = (Message *)0;
+	   if ( l1._pTkr )
+	      rtn = &_msg->Set( &l1 );
+	   return rtn;
 	}
 
 	/**
-	 * \brief Query DMAL1Cache / DMAL2Book for current values for spcecific ticker.
+	 * \brief Query DMAL2Book for current values for spcecific ticker.
 	 *
 	 * \param chan - Channel name (e.g. UQDF.1)
 	 * \param tkr - Ticker name (e.g. AAPL)
 	 * \return Current values in Message
 	 */
-	Message *View( const char *chan, const char *tkr )
+	Message *L2Snap( const char *chan, const char *tkr )
 	{
-	   DMAL1Data  dma;
-	   Message *rtn;
+	   DMAL2Data l2;
+	   Message  *rtn;
 
-	   dma = ::DMADb_View( _cxt, chan, tkr );
+	   l2  = ::DMAL2_Snap( _cxt, chan, tkr );
 	   rtn = (Message *)0;
-	   if ( dma._pTkr )
-	      rtn = &_msg->Set( &dma );
+	   if ( l2._pTkr )
+	      rtn = &_msg->Set( &l2 );
 	   return rtn;
 	}
 
@@ -347,10 +363,10 @@ public:
 	// Private Members
 	////////////////////////
 private:
-	std::string _file;
+	std::string   _file;
 	DMADb_Context _cxt;
-	Mutex       _qryMtx;
-	Message    *_msg;
+	Mutex         _qryMtx;
+	Message      *_msg;
 
 };  // class DMA
 

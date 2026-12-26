@@ -83,6 +83,7 @@ protected:
 	   _data( (rtEdgeData *)0 ),
 	   _dataLVC( (LVCData *)0 ),
 	   _L1( (DMAL1Data *)0 ),
+	   _L2( (DMAL2Data *)0 ),
 	   _offsLVC(),
 	   _schema( (mddFieldList *)0 ),
 	   _dump(),
@@ -110,6 +111,7 @@ protected:
 	   _data    = data;
 	   _dataLVC = (LVCData *)0;
 	   _L1      = (DMAL1Data *)0;
+	   _L2      = (DMAL2Data *)0;
 	   _schema  = schema;
 	   _offsLVC.clear();
 	   _BuildFidMap();
@@ -128,6 +130,7 @@ protected:
 	   _data    = (rtEdgeData *)0;
 	   _dataLVC = data;
 	   _L1      = (DMAL1Data *)0;
+	   _L2      = (DMAL2Data *)0;
 	   _schema  = schema;
 	   _offsLVC.clear();
 	   reset();
@@ -144,6 +147,25 @@ protected:
 	   _data    = (rtEdgeData *)0;
 	   _dataLVC = (LVCData *)0;
 	   _L1      = data;
+	   _L2      = (DMAL2Data *)0;
+	   _schema  = (mddFieldList *)0;
+	   _offsLVC.clear();
+	   reset();
+	   _BuildDMA();
+	   return *this;
+	}
+
+	/**
+	 * \brief Called by DMAl2 to reuse this message
+	 *
+	 * \param data - New DMAL2Data struct
+	 */ 
+	Message &Set( DMAL2Data *data )
+	{
+	   _data    = (rtEdgeData *)0;
+	   _dataLVC = (LVCData *)0;
+	   _L1      = (DMAL1Data *)0;
+	   _L2      = data;
 	   _schema  = (mddFieldList *)0;
 	   _offsLVC.clear();
 	   reset();
@@ -195,7 +217,7 @@ public:
 	 */
 	bool IsDMA()
 	{
-	   return( _L1 != (DMAL1Data *)0 );
+	   return( _L1 || _L2 );
 	}
 
 	/**
@@ -213,8 +235,12 @@ public:
 	      rc *= 0.000001;
 	      rc += dataLVC()._tUpd;
 	   }
-	   else if ( IsDMA() ) {
-	      i64 = gmax( dataDMA()._Bid._TimeNs, dataDMA()._Ask._TimeNs );
+	   else if ( _L1 ) {
+	      i64 = gmax( _L1->_Bid._TimeNs, _L1->_Ask._TimeNs );
+	      rc  = _NANOs * i64;
+	   }
+	   else if ( _L2 ) {
+	      i64 = _L2->_TimeNs;
 	      rc  = _NANOs * i64;
 	   }
 	   else
@@ -263,8 +289,10 @@ public:
 	{
 	   if ( IsLVC() )
 	      return dataLVC()._pSvc;
-	   else if ( IsDMA() )
-	      return dataDMA()._pChan;
+	   else if ( _L1 )
+	      return _L1->_pChan;
+	   else if ( _L2 )
+	      return _L2->_pChan;
 	   return data()._pSvc;
 	}
 
@@ -277,8 +305,10 @@ public:
 	{
 	   if ( IsLVC() )
 	      return dataLVC()._pTkr;
-	   else if ( IsDMA() )
-	      return dataDMA()._pTkr;
+	   else if ( _L1 )
+	      return _L1->_pTkr;
+	   else if ( _L2 )
+	      return _L2->_pTkr;
 	   return data()._pTkr;
 	}
 
@@ -406,13 +436,33 @@ public:
 	}
 
 	/**
-	 * \brief Returns underlying DMAL1Data struct
+	 * \brief Returns true if DMAL2Data
 	 *
-	 * \return Underlying DMAL1Data struct
+	 * \return true if DMAL2Data
 	 */
-	DMAL1Data &dataDMA()
+	bool IsL2()
+	{
+	   return( _L2 != (DMAL2Data *)0 );
+	}
+
+	/**
+	 * \brief Returns DMAL1Data
+	 *
+	 * \return DMAL1Data
+	 */
+	DMAL1Data &L1()
 	{
 	   return *_L1;
+	}
+
+	/**
+	 * \brief Returns DMAL2Data
+	 *
+	 * \return DMAL2Data
+	 */
+	DMAL2Data &L2()
+	{
+	   return *_L2;
 	}
 
 	/**
@@ -837,9 +887,9 @@ public:
 private:
 	void _BuildDMA()
 	{
-	   rtFIELD  f;
-	   rtVALUE &v = f._val;
-	   mddBuf  &b = v._buf;
+	   rtFIELD    f;
+	   rtVALUE   &v = f._val;
+	   mddBuf    &b = v._buf;
 	   DMAL1Data &d = *_L1;
 
 	  /*******************************************************
@@ -866,7 +916,7 @@ private:
 	   *
 	   ******************************************************/
 
-	   for ( int i=0; i<_NUM_DMA_FLDS; i++ ) {
+	   for ( int i=0; _L1 && i<_NUM_DMA_FLDS; i++ ) {
 	      switch( i ) {
 	         case  0: 
 	            f._fid  =   3;
@@ -1032,6 +1082,7 @@ private:
 	rtEdgeData    *_data;
 	LVCData       *_dataLVC;
 	DMAL1Data     *_L1;
+	DMAL2Data     *_L2;
 	rtFIELD        _fldsDMA[_NUM_DMA_FLDS];
 	IntMap         _offsLVC;
 	mddFieldList  *_schema;

@@ -993,6 +993,8 @@ typedef struct {
    DMAPrcLvl   _Bids[10];
    /** \brief Top 10 Asks - TODO : Elastic */
    DMAPrcLvl   _Asks[10];
+   /** \brief Latest Update Time in nanos */
+   u_int64_t   _TimeNs;
    /** \brief Time required to snap */
    double      _dSnap;
 } DMAL2Data;
@@ -2020,12 +2022,20 @@ void LVC_Destroy( LVC_Context cxt );
  * Snapshot - DMAL1Cache * 
  *************************/
 /**
- * \brief Initialize the view on the DMAL1Cache
+ * \brief Initialize the view on the DMA d/b (DMAL1Cache or DMAL2Book)
  *
  * \param pFile - DMAL1Cache filename
  * \return Initialized context for DMADb_ViewAll(), DMADb_View(), etc.
  */
 DMADb_Context DMADb_Initialize( const char *pFile );
+
+/**
+ * \brief Return 1 if DMA d/b file is DMAL2Book; 0 if DMAL1Cache; -1 if invalid cxt
+ *
+ * \param cxt - DMA Context from DMADb_Initialize()
+ * \return 1 if DMA d/b file is DMAL2Book; 0 if DMAL1Cache; -1 if invalid cxt
+ */
+int DMADb_IsL2( DMADb_Context cxt );
 
 /**
  * \brief Query the DMAL1Cache for current (volatile) values for a single 
@@ -2036,10 +2046,21 @@ DMADb_Context DMADb_Initialize( const char *pFile );
  * \param tkr - Ticker name; Comma-separated for multiple tickers
  * \return Current cached values in an DMAL1Data struct
  */
-DMAL1Data DMADb_View( DMADb_Context cxt, const char *chan, const char *tkr );
+DMAL1Data DMAL1_Snap( DMADb_Context cxt, const char *chan, const char *tkr );
 
 /**
- * \brief Query the DMAL1Cache for current (volatile) values of the entire database.
+ * \brief Query the DMAL2Book for current (volatile) values for a single 
+ * ( Channel, Ticker ) record.
+ *
+ * \param cxt - DMA Context from DMADb_Initialize()
+ * \param chan - Channel name 
+ * \param tkr - Ticker name; Comma-separated for multiple tickers
+ * \return Current cached values in an DMAL2Data struct
+ */
+DMAL2Data DMAL2_Snap( DMADb_Context cxt, const char *chan, const char *tkr );
+
+/**
+ * \brief Query the DMB d/b (DMAL1Cache or DMAL2Book) for current (volatile) values of the entire d/b.
  *
  * -# Call DMADb_FreeAll() when done with the data
  *
@@ -2056,7 +2077,7 @@ DMADataAll DMADb_ViewAll( DMADb_Context cxt );
 void DMADb_FreeAll( DMADataAll *data );
 
 /**
- * \brief Destroy view on DMAL1Cache
+ * \brief Destroy view on the DMA d/b (DMAL1Cache or DMAL2Book) 
  *
  * \param cxt - DMA Context from DMADb_Initialize()
  */

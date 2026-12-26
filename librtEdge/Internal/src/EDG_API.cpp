@@ -1119,31 +1119,67 @@ DMADb_Context DMADb_Initialize( const char *pFile )
    return rtn;
 }
 
-DMAL1Data DMADb_View( DMADb_Context cxt,
-                    const char   *chan,
-                    const char   *tkr )
+int DMADb_IsL2( DMADb_Context cxt )
+{
+   DMADb *qod;
+
+   if ( (qod=_GetDMA( (int)cxt )) )
+      return qod->IsL2() ? 1 : 0;
+   return -1;
+}
+
+DMAL1Data DMAL1_Snap( DMADb_Context cxt,
+                      const char   *chan,
+                      const char   *tkr )
 {
    DMADb    *qod;
    Logger   *lf;
-   DMAL1Data rtn;
+   DMAL1Data l1;
    double    d0, d1;
 
-   // Logging; Find GLlvcDb
+   // Logging; Find DMADb
 
    d0 = dNow();
    if ( (lf=Socket::_log) )
-      lf->logT( 3, "DMADb_View( %s,%s )\n", chan, tkr );
+      lf->logT( 3, "DMAL1_Snap( %s,%s )\n", chan, tkr );
 
    // Operation : Create, if not found
 
-   ::memset( &rtn, 0, sizeof( rtn ) );
-   rtn._pChan = chan;
-   rtn._pTkr  = tkr;
+   ::memset( &l1, 0, sizeof( l1 ) );
+   l1._pChan = chan;
+   l1._pTkr  = tkr;
    if ( (qod=_GetDMA( (int)cxt )) )
-      rtn = qod->GetL1Item( chan, tkr );
-   d1         = dNow();
-   rtn._dSnap = ( d1-d0 );
-   return rtn;
+      l1 = qod->GetL1Item( chan, tkr );
+   d1        = dNow();
+   l1._dSnap = ( d1-d0 );
+   return l1;
+}
+
+DMAL2Data DMAL2_Snap( DMADb_Context cxt,
+                      const char   *chan,
+                      const char   *tkr )
+{
+   DMADb    *qod;
+   Logger   *lf;
+   DMAL2Data l2;
+   double    d0, d1;
+
+   // Logging; Find DMADb
+
+   d0 = dNow();
+   if ( (lf=Socket::_log) )
+      lf->logT( 3, "DMAL2_Snap( %s,%s )\n", chan, tkr );
+
+   // Operation : Create, if not found
+
+   ::memset( &l2, 0, sizeof( l2 ) );
+   l2._pChan = chan;
+   l2._pTkr  = tkr;
+   if ( (qod=_GetDMA( (int)cxt )) )
+      l2 = qod->GetL2Item( chan, tkr );
+   d1        = dNow();
+   l2._dSnap = ( d1-d0 );
+   return l2;
 }
 
 DMADataAll DMADb_ViewAll( DMADb_Context cxt )

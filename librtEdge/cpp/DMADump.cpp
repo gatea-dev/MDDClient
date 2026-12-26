@@ -38,9 +38,45 @@ const char *DMADumpID()
    return sccsid+4;
 }
 
+static const char *HMS( u_int64_t tNano, std::string &s )
+{
+   const char *ps = rtEdge::pDateTimeUs( s, _NANOs * tNano );
+
+   s.assign( ps+11, 8 );
+   return s.data();
+}
+
+static void _DumpBook( Message *msg )
+{
+   DMAL2Data  &l2  = msg->L2();
+   DMAPrcLvl   b, a;
+   std::string tv;
+   char       *cp, bp[K];
+
+   printf( "   Bid Time BidSz Bid Prc | Ask Prc AskSz Ask Time\n" );
+   printf( "   -------- ----- ------- | ------- ----- --------\n" );
+   for ( int i=0; i<10; i++ ) {
+      b = l2._Bids[i];
+      a = l2._Asks[i];
+      if ( !b._TimeNs && !a._TimeNs )
+         break;
+      cp  = bp;
+      cp += sprintf( cp, "   " );
+      cp += sprintf( cp, HMS( b._TimeNs, tv ) );
+      cp += sprintf( cp, " " );
+      cp += sprintf( cp, "%5d ", (int)b._Size );
+      cp += sprintf( cp, "%7.3f ", b._Price );
+      cp += sprintf( cp, "| " );
+      cp += sprintf( cp, "%7.3f ", a._Price );
+      cp += sprintf( cp, "%5d ", (int)a._Size );
+      cp += sprintf( cp, HMS( a._TimeNs, tv ) );
+      cp += sprintf( cp, "\n" ); 
+      printf( bp );
+   }
+}
+
 static void _DumpOne( Message *msg, Ints &fids )
 {
-   DMAL1Data  &ld  = msg->dataDMA();
    const char *svc = msg->Service();
    const char *tkr = msg->Ticker();
    const char *pt;
@@ -50,20 +86,29 @@ static void _DumpOne( Message *msg, Ints &fids )
    size_t      i, nf;
    int         nd;
 
+   // L2??
+
+   if ( msg->IsL2() ) {
+      _DumpBook( msg );
+      return;
+   }
+
    /*
     * 1) Header
     */
+   DMAL1Data  &l1  = msg->L1();
+
    pt = msg->pDateTimeMs( tm, msg->MsgTime() );
    cp = hdr;
    nd = msg->NumFields();
    if ( (nf=fids.size()) ) {
       cp += sprintf( cp, "%s,%s,%s,", pt, svc, tkr );
-      cp += sprintf( cp, "%.2f,%d,%d,", ld._dAge, ld._nUpd, nd );
+      cp += sprintf( cp, "%.2f,%d,%d,", l1._dAge, l1._nUpd, nd );
    }
    else {
       cp += sprintf( cp, "[%s] (%s,%s); ", pt, svc, tkr );
-      cp += sprintf( cp, "%d flds; %d upds; ", nd, ld._nUpd );
-      cp += sprintf( cp, "Age=%.2fs\n", ld._dAge );
+      cp += sprintf( cp, "%d flds; %d upds; ", nd, l1._nUpd );
+      cp += sprintf( cp, "Age=%.2fs\n", l1._dAge );
    }
    sm = hdr;
    /*
@@ -201,7 +246,8 @@ int main( int argc, char **argv )
    // LATENCY is special
    /////////////////////
    DMA      dma( svr );
-   DMAAll dstAll( dma );
+   DMAAll   dstAll( dma );
+   bool     bL2 = dma.IsL2(); 
    Message *msg;
 
    if ( !::strcmp( cmd, "LATENCY" ) ) {
@@ -272,9 +318,9 @@ int main( int argc, char **argv )
       }
    }
    else { 
-      for ( size_t i=0; i<tkrs.size(); i++ ) {
+      for ( size_t i=0; i<tkrs.size() && !bL2; i++ ) {
          tkr = tkrs[i].data();
-         if ( (msg=dma.Snap( svc, tkr )) )
+         if ( (msg=dma.L1Snap( svc, tkr )) )
             _DumpOne( msg, fids );
          else
             ::fprintf( stdout, "(%s,%s) NOT FOUND\n", svc, tkr );
