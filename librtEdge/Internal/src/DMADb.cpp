@@ -13,6 +13,7 @@
 using namespace RTEDGE_PRIVATE;
 
 static int _hSz  = sizeof( DMADbHdr );
+static int _hSz2 = sizeof( DMAL2DbHdr );
 
 /////////////////////////////////////////////////////////////////////////////
 //
@@ -61,6 +62,14 @@ DMADbHdr &DMADb::db()
    return *rtn;
 }
 
+DMAL2DbHdr &DMADb::db2()
+{
+   DMAL2DbHdr *rtn;
+
+   rtn = (DMAL2DbHdr *)data();
+   return *rtn;
+}
+
 bool DMADb::IsL2()
 {
    return db()._bL2;
@@ -70,7 +79,6 @@ Mutex &DMADb::mtx()
 {
    return _mtx;
 }
-
 
 
 ////////////////////////////////////////////
@@ -146,25 +154,37 @@ L1FileRec *DMADb::L1()
 ////////////////////////////////////////////
 // L2 Access
 ////////////////////////////////////////////
-L2FileRec *DMADb::L2()
+L2FileRec *DMADb::L2( int dbIdx )
 {
-   L2FileRec *rdb;
+   L2FileRec *l2;
    char      *cp;
 
-   rdb = (L2FileRec *)0;
+   l2 = (L2FileRec *)0;
    if ( IsL2() ) {
       cp  = data();
-      cp += _hSz;
-      rdb = (L2FileRec *)cp;
+      cp += _hSz2;
+      cp += ( dbIdx * L2RecSz() );
+      l2  = (L2FileRec *)cp;
    }
-   return rdb;
+   return l2;
+}
+
+size_t DMADb::L2RecSz()
+{
+   DMAL2DbHdr &h = db2();
+   size_t      rSz;
+
+   rSz  = sizeof( L2FileRec );
+   rSz += ( h._NumPrcLvl * sizeof( dmaPrcLvl ) ); // _Bids
+   rSz += ( h._NumPrcLvl * sizeof( dmaPrcLvl ) ); // _Asks
+   return rSz;
 }
 
 ::DMAL2Data DMADb::GetL2Item( const char *chan, const char *tkr )
 {
    Locker           lck( _mtx );
    ::DMAL2Data      d;
-   L2FileRec       *rdb;
+   L2FileRec       *l2;
    int              nr;
    string           s;
    RecMap::iterator it;
@@ -173,9 +193,10 @@ L2FileRec *DMADb::L2()
 
    s   = MapKey( chan, tkr );
    ::memset( &d, 0, sizeof( d ) );
-   if ( (rdb=L2()) && (it=_recs.find( s )) != _recs.end() ) {
+   if ( L2() && (it=_recs.find( s )) != _recs.end() ) {
       nr = (*it).second;
-      d  = CopyL2Item( rdb[nr] ); 
+      l2 = L2( nr );
+      d  = CopyL2Item( *l2 );
    }
    return d;
 }
@@ -255,8 +276,8 @@ static DMAPrcLvl _dma2mdd( dmaPrcLvl d )
    for ( i=0; i<d._nPrcLvl; i++ ) {
       b          = _dma2mdd( bdb[i] );
       a          = _dma2mdd( adb[i] );
-      d._Asks[i] = b;
-      d._Bids[i] = a;
+      d._Bids[i] = b;
+      d._Asks[i] = a;
       d._TimeNs  = gmax( d._TimeNs, gmax( b._TimeNs, a._TimeNs ) );
    }
    d._dAge     = 0.0; // TODO : dNow() - d._TimeNs
@@ -271,21 +292,30 @@ void DMADb::Load()
 {
    Locker           lck( _mtx );
    DMADbHdr        &h = db();
-   L1FileRec       *rdb, r;
+   L1FileRec       *db1, l1;
+   L2FileRec       *l2;
    string           s;
    char            *pc, *pt;
    u_int32_t        nc;
    int              i, nd;
    RecMap::iterator it;
 
-   // Walk thru L1FileRec's, storing Record Location
+   // Walk thru L1FileRec's, or L2FileRec's storing Record Location
 
-   rdb = L1();
-   for ( i=0; rdb && i<(int)h._NumRecord; i++ ) {
-      r  = rdb[i];
-      nc = r._ChanID;
-      pc = h._dma[nc]._name;
-      pt = r._Symbol;
+   db1 = L1();
+   for ( i=0; ( db1 || L2() ) && i<(int)h._NumRecord; i++ ) {
+      if ( db1 ) {
+         l1 = db1[i];
+         nc = l1._ChanID;
+         pc = h._dma[nc]._name;
+         pt = l1._Symbol;
+      }
+      else {
+         l2 = L2( i );
+         nc = l2->_ChanID;
+         pc = h._dma[nc]._name;
+         pt = l2->_Symbol;
+      }
       s  = MapKey( pc, pt );
       if ( (it=_recs.find( s )) != _recs.end() )
          nd = (*it).second;

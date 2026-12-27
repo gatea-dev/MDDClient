@@ -53,6 +53,7 @@ static void _DumpBook( Message *msg )
    std::string tv;
    char       *cp, bp[K];
 
+   printf( "[%06d] ( %s, %s )\n", l2._dbIdx, l2._pChan, l2._pTkr );
    printf( "   Bid Time BidSz Bid Prc | Ask Prc AskSz Ask Time\n" );
    printf( "   -------- ----- ------- | ------- ----- --------\n" );
    for ( int i=0; i<10; i++ ) {

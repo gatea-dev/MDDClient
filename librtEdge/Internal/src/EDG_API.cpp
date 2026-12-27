@@ -1187,7 +1187,7 @@ DMADataAll DMADb_ViewAll( DMADb_Context cxt )
    DMADb     *qod;
    Logger    *lf;
    DMADataAll rtn;
-   double     d0, d1, d2, d3;
+   double     d0, d1;
 
    // Logging; Find DMADb
 
@@ -1203,22 +1203,30 @@ DMADataAll DMADb_ViewAll( DMADb_Context cxt )
    // Walk all records
 
    DMADbHdr  &h   = qod->db();
-   L1FileRec *rdb;
+   L1FileRec *db1;
+   L2FileRec *db2;
+   DMAL1Data *L1, l1;
+   DMAL2Data *L2, l2;
    u_int64_t  i, sz;
-   DMAL1Data *L1, d;
 
-   rdb = qod->L1();
+   db1 = qod->L1();
+   db2 = qod->L2();
    sz  = h._NumRecord;
-   L1  = ( rdb && sz ) ? new DMAL1Data[sz] : rtn._L1;
-   for ( i=0; L1 && i<sz; i++ ) {
-      d2       = dNow();
-      d        = qod->CopyL1Item( rdb[i] );
-      d3       = dNow();
-      d._dSnap = ( d3-d2 );
-      L1[i]   = d;
+   L1  = ( db1 && sz ) ? new DMAL1Data[sz] : rtn._L1;
+   L2  = ( db2 && sz ) ? new DMAL2Data[sz] : rtn._L2;
+   for ( i=0; ( L1 || L2 ) && i<sz; i++ ) {
+      if ( L1 ) {
+         l1    = qod->CopyL1Item( db1[i] );
+         L1[i] = l1;
+      }
+      else {
+         l2    = qod->CopyL2Item( *qod->L2( i ) );
+         L2[i] = l2;
+      }
    }
    d1         = dNow();
    rtn._L1    = L1;
+   rtn._L2    = L2;
    rtn._nTkr  = i;
    rtn._dSnap = ( d1-d0 );
    return rtn;

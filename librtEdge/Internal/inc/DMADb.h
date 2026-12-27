@@ -166,6 +166,10 @@ public:
 
 }; // L2FileRec
 
+#pragma pack(pop)
+
+// NOTE : libDMA/inc/dmaEnum is NOT pragma pack'ed
+
 typedef struct {
    u_int64_t _tExch;
    u_int64_t unused[22];
@@ -174,53 +178,27 @@ typedef struct {
 typedef char dmaPriceType;
 typedef char dmaSide;
 
-/**
- * \struct dmaPrice
- * \brief Parsed Price from any DMA channel
- */
 typedef struct {
-   /** \brief Converted price, if _bConverted */
-   double   _dPrice;
-   /** \brief Price Mantissa; Apply _exponent if _bExponent */
-   int64_t  _mantissa;
-   /** \brief Price Exponent */
+   double   _dPrice;    /* iff _bDouble */
+   int64_t  _mantissa;  /* iff !_bDouble */
    int8_t   _exponent;
-   /** \brief 1 if Price = fcn( _mantissa, _exponent ); 0 if _mantissa only */
    char     _bExponent;
-   /** \brief 1 if _dPrice set; 0 if not */
    char     _bDouble;
 } dmaPrice;
 
-/**
- * \struct dmaPrcLvl
- * \brief Parsed Price Level from any DMA channel
- */
 typedef struct {
-   /** \brief Timestamps */
    dmaTimestamp _Time;
-   /** \brief Price Type  */
    dmaPriceType _Type;
-   /** \brief Price */
    dmaPrice     _Price;
-   /** \brief Side of Book - Bid, Ask */
    dmaSide      _side;
-   /** \brief Total Quantity at Price Level */
    int32_t      _size;
-   /** \brief Number of Orders at Price Level */
    int32_t      _nOrd;
-   /** \brief Price Level depth */
    u_int8_t     _level;
-   /** \brief Order ID to impact Price Level, if supplied */
    int64_t      _OrderID;
-   /** \brief Wire Sequence Number */
    u_int64_t    _SeqNum;
-   /** \brief Market Center Code; 0 = _BBO_MKTCTR */
    char         _MktCtr;
-   /** \brief 1 for blank; 0 for value */
    char         _blank;
 } dmaPrcLvl;
-
-#pragma pack(pop)
 
 
 /////////////////////////////////////////
@@ -240,6 +218,7 @@ public:
 	// Access
 
 	DMADbHdr   &db();
+	DMAL2DbHdr &db2();
 	bool        IsL2();
 	Mutex      &mtx();
 
@@ -251,7 +230,8 @@ public:
 
 	// L2 Access
 
-	L2FileRec  *L2();
+	L2FileRec  *L2( int dbIdx=0 );
+	size_t      L2RecSz();
 	::DMAL2Data GetL2Item( const char *, const char * );
 	::DMAL2Data CopyL2Item( L2FileRec & );
 

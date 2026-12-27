@@ -159,11 +159,7 @@ public:
 	      }
 	      else {
 	         _L2.push_back( L2[i] );
-/*
- * TODO ...
- *
 	         msg->Set( &L2[i] );
- */
 	      }
 	      _msgs.push_back( msg );
 	   }
