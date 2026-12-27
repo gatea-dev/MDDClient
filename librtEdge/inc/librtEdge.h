@@ -1007,9 +1007,9 @@ typedef struct {
  */
 typedef struct {
    /** \brief List of all DB record data from DMAL1Cache; List size = _nTkr */
-   DMAL1Data *_L1;
+   DMAL1Data *_Lvl1;
    /** \brief List of all DB record data from DMAL2Book; List size = _nTkr */
-   DMAL2Data *_L2;
+   DMAL2Data *_Lvl2;
    /** \brief List size of _L1 or _L2 */
    int      _nTkr;
    /** \brief Time required to snap entire DB into _L1 or _L2 */

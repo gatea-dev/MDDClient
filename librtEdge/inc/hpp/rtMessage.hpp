@@ -82,8 +82,8 @@ protected:
 	   _itr( -1 ),
 	   _data( (rtEdgeData *)0 ),
 	   _dataLVC( (LVCData *)0 ),
-	   _L1( (DMAL1Data *)0 ),
-	   _L2( (DMAL2Data *)0 ),
+	   _Lvl1( (DMAL1Data *)0 ),
+	   _Lvl2( (DMAL2Data *)0 ),
 	   _offsLVC(),
 	   _schema( (mddFieldList *)0 ),
 	   _dump(),
@@ -110,8 +110,8 @@ protected:
 	{
 	   _data    = data;
 	   _dataLVC = (LVCData *)0;
-	   _L1      = (DMAL1Data *)0;
-	   _L2      = (DMAL2Data *)0;
+	   _Lvl1      = (DMAL1Data *)0;
+	   _Lvl2      = (DMAL2Data *)0;
 	   _schema  = schema;
 	   _offsLVC.clear();
 	   _BuildFidMap();
@@ -129,8 +129,8 @@ protected:
 	{
 	   _data    = (rtEdgeData *)0;
 	   _dataLVC = data;
-	   _L1      = (DMAL1Data *)0;
-	   _L2      = (DMAL2Data *)0;
+	   _Lvl1      = (DMAL1Data *)0;
+	   _Lvl2      = (DMAL2Data *)0;
 	   _schema  = schema;
 	   _offsLVC.clear();
 	   reset();
@@ -146,8 +146,8 @@ protected:
 	{
 	   _data    = (rtEdgeData *)0;
 	   _dataLVC = (LVCData *)0;
-	   _L1      = data;
-	   _L2      = (DMAL2Data *)0;
+	   _Lvl1      = data;
+	   _Lvl2      = (DMAL2Data *)0;
 	   _schema  = (mddFieldList *)0;
 	   _offsLVC.clear();
 	   reset();
@@ -164,8 +164,8 @@ protected:
 	{
 	   _data    = (rtEdgeData *)0;
 	   _dataLVC = (LVCData *)0;
-	   _L1      = (DMAL1Data *)0;
-	   _L2      = data;
+	   _Lvl1      = (DMAL1Data *)0;
+	   _Lvl2      = data;
 	   _schema  = (mddFieldList *)0;
 	   _offsLVC.clear();
 	   reset();
@@ -217,7 +217,7 @@ public:
 	 */
 	bool IsDMA()
 	{
-	   return( _L1 || _L2 );
+	   return( _Lvl1 || _Lvl2 );
 	}
 
 	/**
@@ -235,12 +235,12 @@ public:
 	      rc *= 0.000001;
 	      rc += dataLVC()._tUpd;
 	   }
-	   else if ( _L1 ) {
-	      i64 = gmax( _L1->_Bid._TimeNs, _L1->_Ask._TimeNs );
+	   else if ( _Lvl1 ) {
+	      i64 = gmax( _Lvl1->_Bid._TimeNs, _Lvl1->_Ask._TimeNs );
 	      rc  = _NANOs * i64;
 	   }
-	   else if ( _L2 ) {
-	      i64 = _L2->_TimeNs;
+	   else if ( _Lvl2 ) {
+	      i64 = _Lvl2->_TimeNs;
 	      rc  = _NANOs * i64;
 	   }
 	   else
@@ -289,10 +289,10 @@ public:
 	{
 	   if ( IsLVC() )
 	      return dataLVC()._pSvc;
-	   else if ( _L1 )
-	      return _L1->_pChan;
-	   else if ( _L2 )
-	      return _L2->_pChan;
+	   else if ( _Lvl1 )
+	      return _Lvl1->_pChan;
+	   else if ( _Lvl2 )
+	      return _Lvl2->_pChan;
 	   return data()._pSvc;
 	}
 
@@ -305,10 +305,10 @@ public:
 	{
 	   if ( IsLVC() )
 	      return dataLVC()._pTkr;
-	   else if ( _L1 )
-	      return _L1->_pTkr;
-	   else if ( _L2 )
-	      return _L2->_pTkr;
+	   else if ( _Lvl1 )
+	      return _Lvl1->_pTkr;
+	   else if ( _Lvl2 )
+	      return _Lvl2->_pTkr;
 	   return data()._pTkr;
 	}
 
@@ -442,7 +442,7 @@ public:
 	 */
 	bool IsL2()
 	{
-	   return( _L2 != (DMAL2Data *)0 );
+	   return( _Lvl2 != (DMAL2Data *)0 );
 	}
 
 	/**
@@ -452,7 +452,7 @@ public:
 	 */
 	DMAL1Data &L1()
 	{
-	   return *_L1;
+	   return *_Lvl1;
 	}
 
 	/**
@@ -462,7 +462,7 @@ public:
 	 */
 	DMAL2Data &L2()
 	{
-	   return *_L2;
+	   return *_Lvl2;
 	}
 
 	/**
@@ -856,7 +856,7 @@ public:
 	         _fld.Set( *this, true, f );
 	      }
 	   }
-	   else if ( _L1 ) {
+	   else if ( _Lvl1 ) {
 	      /*
 	       * Once per message
 	       */
@@ -890,7 +890,7 @@ private:
 	   rtFIELD    f;
 	   rtVALUE   &v = f._val;
 	   mddBuf    &b = v._buf;
-	   DMAL1Data &d = *_L1;
+	   DMAL1Data &d = *_Lvl1;
 
 	  /*******************************************************
 	   *
@@ -916,7 +916,7 @@ private:
 	   *
 	   ******************************************************/
 
-	   for ( int i=0; _L1 && i<_NUM_DMA_FLDS; i++ ) {
+	   for ( int i=0; _Lvl1 && i<_NUM_DMA_FLDS; i++ ) {
 	      switch( i ) {
 	         case  0: 
 	            f._fid  =   3;
@@ -1081,8 +1081,8 @@ private:
 	int            _itr;
 	rtEdgeData    *_data;
 	LVCData       *_dataLVC;
-	DMAL1Data     *_L1;
-	DMAL2Data     *_L2;
+	DMAL1Data     *_Lvl1;
+	DMAL2Data     *_Lvl2;
 	rtFIELD        _fldsDMA[_NUM_DMA_FLDS];
 	IntMap         _offsLVC;
 	mddFieldList  *_schema;

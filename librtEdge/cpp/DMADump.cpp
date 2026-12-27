@@ -164,39 +164,35 @@ int main( int argc, char **argv )
    // cmd-line args
 
    cmd  = "DUMP";
-   svr  = "./cache.lvc";
    svc  = "*";
    tkr  = "*";
    flds = "";
    bCfg = ( argc < 2 ) || ( argc > 1 && !::strcmp( argv[1], "--config" ) );
    if ( bCfg ) {
-      s  = "Usage: %s \\ \n";
-      s += "       [ -db      <DMACache filename> ] \\ \n";
+      s  = "Usage: <DMACache filename>s \\ \n";
       s += "       [ -ty      <DUMP   LATENCY> ] \\ \n";
       s += "       [ -s       <Service> ] \\ \n";
       s += "       [ -t       <Ticker : CSV, filename or * for all> ] \\ \n";
       s += "       [ -f       <CSV Fids or empty for all> ] \\ \n";
       printf( s.data(), argv[0] );
       printf( "   Defaults:\n" );
-      printf( "      -db      : %s\n", svr );
       printf( "      -ty      : %s\n", cmd );
       printf( "      -s       : %s\n", svc );
       printf( "      -t       : %s\n", tkr );
       printf( "      -f       : <empty>\n" );
       return 0;
    }
+   svr = argv[1];
 
    /////////////////////
    // cmd-line args
    /////////////////////
-   for ( i=1; i<argc; i++ ) {
+   for ( i=2; i<argc; i++ ) {
       aOK = ( i+1 < argc );
       if ( !aOK )
          break; // for-i
       if ( !::strcmp( argv[i], "-ty" ) )
          cmd = argv[++i];
-      else if ( !::strcmp( argv[i], "-db" ) )
-         svr = argv[++i];
       else if ( !::strcmp( argv[i], "-s" ) )
          svc = argv[++i];
       else if ( !::strcmp( argv[i], "-t" ) )

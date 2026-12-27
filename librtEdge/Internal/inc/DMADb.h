@@ -19,7 +19,8 @@
  */
 #define _DMA_SIG_001   "DMACache 001"
 #define _DMA_SIG_002   "DMACache 002" // DMADbHdr._bL2
-#define _DMA_SIG_CUR   _DMA_SIG_002
+#define _DMA_SIG_003   "DMACache 003" // Packed libDMA
+#define _DMA_SIG_CUR   _DMA_SIG_003
 
 namespace RTEDGE_PRIVATE
 {
@@ -166,17 +167,13 @@ public:
 
 }; // L2FileRec
 
-#pragma pack(pop)
-
-// NOTE : libDMA/inc/dmaEnum is NOT pragma pack'ed
-
 typedef struct {
    u_int64_t _tExch;
-   u_int64_t unused[22];
+   u_int64_t unused[10];
 } dmaTimestamp;
 
-typedef char dmaPriceType;
-typedef char dmaSide;
+typedef u_int32_t dmaPriceType;
+typedef u_int32_t dmaSide;
 
 typedef struct {
    double   _dPrice;    /* iff _bDouble */
@@ -200,6 +197,7 @@ typedef struct {
    char         _blank;
 } dmaPrcLvl;
 
+#pragma pack(pop)
 
 /////////////////////////////////////////
 // DMACache memory-mapped file

@@ -1212,8 +1212,8 @@ DMADataAll DMADb_ViewAll( DMADb_Context cxt )
    db1 = qod->L1();
    db2 = qod->L2();
    sz  = h._NumRecord;
-   L1  = ( db1 && sz ) ? new DMAL1Data[sz] : rtn._L1;
-   L2  = ( db2 && sz ) ? new DMAL2Data[sz] : rtn._L2;
+   L1  = ( db1 && sz ) ? new DMAL1Data[sz] : rtn._Lvl1;
+   L2  = ( db2 && sz ) ? new DMAL2Data[sz] : rtn._Lvl2;
    for ( i=0; ( L1 || L2 ) && i<sz; i++ ) {
       if ( L1 ) {
          l1    = qod->CopyL1Item( db1[i] );
@@ -1225,8 +1225,8 @@ DMADataAll DMADb_ViewAll( DMADb_Context cxt )
       }
    }
    d1         = dNow();
-   rtn._L1    = L1;
-   rtn._L2    = L2;
+   rtn._Lvl1    = L1;
+   rtn._Lvl2    = L2;
    rtn._nTkr  = i;
    rtn._dSnap = ( d1-d0 );
    return rtn;
@@ -1235,10 +1235,10 @@ DMADataAll DMADb_ViewAll( DMADb_Context cxt )
 void DMADb_FreeAll( DMADataAll *d )
 {
    if ( d ) {
-      if ( d->_nTkr && d->_L1 )
-         delete[] d->_L1;
+      if ( d->_nTkr && d->_Lvl1 )
+         delete[] d->_Lvl1;
       d->_nTkr = 0;
-      d->_L1   = (DMAL1Data *)0;
+      d->_Lvl1   = (DMAL1Data *)0;
    }
 }
 

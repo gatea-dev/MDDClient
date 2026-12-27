@@ -50,8 +50,8 @@ public:
 	DMAAll( DMA &dma ):
 	   _dma( dma ),
 	   _msgs(),
-	   _L1(),
-	   _L2()
+	   _Lvl1(),
+	   _Lvl2()
 	{
 	   ::memset( &_all, 0, sizeof( _all ) );
 	}
@@ -92,7 +92,7 @@ public:
 	 */
 	DMAL1DataList &L1()
 	{
-	   return _L1;
+	   return _Lvl1;
 	}
 
 	/** 
@@ -102,7 +102,7 @@ public:
 	 */
 	DMAL2DataList &L2()
 	{
-	   return _L2;
+	   return _Lvl2;
 	}
 
 	/**
@@ -112,7 +112,7 @@ public:
 	 */
 	size_t Size()
 	{
-	   return gmax( _L1.size(), _L2.size() );
+	   return gmax( _Lvl1.size(), _Lvl2.size() );
 	}
 
 	/**
@@ -130,8 +130,8 @@ public:
 	{
 	   for ( size_t i=0; i<Size(); delete _msgs[i++] );
 	   _msgs.clear();
-	   _L1.clear();
-	   _L2.clear();
+	   _Lvl1.clear();
+	   _Lvl2.clear();
 	   ::DMADb_FreeAll( &_all );
 	   ::memset( &_all, 0, sizeof( _all ) );
 	}
@@ -145,8 +145,8 @@ public:
 	 */
 	DMAAll &Set( DMADb_Context cxt, ::DMADataAll la )
 	{
-	   ::DMAL1Data *L1 = la._L1;
-	   ::DMAL2Data *L2 = la._L2;
+	   ::DMAL1Data *L1 = la._Lvl1;
+	   ::DMAL2Data *L2 = la._Lvl2;
 	   Message     *msg;
 
 	   reset();
@@ -154,11 +154,11 @@ public:
 	   for ( int i=0; i<la._nTkr; i++ ) {
 	      msg = new Message( cxt );
 	      if ( L1 ) {
-	         _L1.push_back( L1[i] );
+	         _Lvl1.push_back( L1[i] );
 	         msg->Set( &L1[i] );
 	      }
 	      else {
-	         _L2.push_back( L2[i] );
+	         _Lvl2.push_back( L2[i] );
 	         msg->Set( &L2[i] );
 	      }
 	      _msgs.push_back( msg );
@@ -187,8 +187,8 @@ private:
 private:
 	DMA          &_dma;
 	Messages      _msgs;
-	DMAL1DataList _L1;
-	DMAL2DataList _L2;
+	DMAL1DataList _Lvl1;
+	DMAL2DataList _Lvl2;
 	::DMADataAll  _all;
 
 };  // class DMAAll
