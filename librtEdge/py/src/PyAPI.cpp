@@ -546,6 +546,22 @@ static PyObject *DMAOpen( PyObject *self, PyObject *args )
    return PyInt_FromLong( cxt );
 }
 
+static PyObject *DMAIsL2( PyObject *self, PyObject *args )
+{
+   MDDpyDMA *lvc;
+   PyObject *rc;
+   int       cxt;
+
+   // Usage : DMAIsL2( cxt )
+
+   rc = Py_None;
+   if ( !PyArg_ParseTuple( args, "i", &cxt ) )
+      return _PyReturn( rc );
+   if ( (lvc=_GetDMA( cxt )) )
+      return lvc->IsL2() ? Py_True : Py_False;
+   return _PyReturn( rc );
+}
+
 static PyObject *DMAGetTkrs( PyObject *self, PyObject *args )
 {
    MDDpyDMA *lvc;
@@ -1250,6 +1266,7 @@ static PyMethodDef EdgeMethods[] =
      * Direct Market Access (DMA)
      */
     { "DMAOpen",       DMAOpen,    _PY_ARGS, "Open DMA File" },
+    { "DMAIsL2",       DMAIsL2,    _PY_ARGS, "True if DMAL2Cache" },
     { "DMAGetTickers", DMAGetTkrs, _PY_ARGS, "Get All Tickers from DMA" },
     { "DMASnap",       DMASnap,    _PY_ARGS, "Snap from DMA File" },
     { "DMASnapAll",    DMASnapAll, _PY_ARGS, "Snap All Tickers from DMA File" },

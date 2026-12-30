@@ -124,6 +124,7 @@
   <ItemGroup>
     <ClCompile Include="..\src\ChartDbSvr.cpp" />
     <ClCompile Include="..\src\EventPump.cpp" />
+    <ClCompile Include="..\src\DMA.cpp" />
     <ClCompile Include="..\src\LVC.cpp" />
     <ClCompile Include="..\src\LVCAdmin.cpp" />
     <ClCompile Include="..\src\PubChannel.cpp" />

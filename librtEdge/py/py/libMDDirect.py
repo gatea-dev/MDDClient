@@ -1475,6 +1475,237 @@ class rtEdgePublisher( threading.Thread ):
 
 """ class rtEdgePublisher """
 
+## \cond
+######################################
+#                                    #
+#             D M A                  #
+#                                    #
+######################################
+## \endcond
+## @class DMA
+#
+# Read-only view on Direct Market Access (DMA) shared memory file
+#
+# MDD has 2 DMA Bridges - Both publish to MDD and maintain data in shared memory
+#
+# Bridge | Description | Cache Layout
+# --- | --- | ---
+# DMAL1Cache | Top of Book | Field List - Trades / Quotes
+# DMAL2Book | Depth of Book | Up to 25 price levels : [ Price, Size, Time, NumOrds ]
+#
+# Member | Description
+# --- | ---
+# _cxt | DMA Context from MDDirect library
+# _file | Shared memory filename
+#
+class DMA:
+   ########################
+   # Constructor
+   ########################
+   def __init__( self ):
+      self._cxt  = None
+      self._file = None
+
+   ########################
+   # Destructor : Called at garbage collection time 
+   # 
+   # @see Close()
+   ########################
+   def __del__( self ):
+      self.Close()
+
+   """ ############## API ############## """
+
+   ########################
+   # Open read-only DMA file
+   #
+   # @param file : DMA filename
+   # @return True if opened
+   ########################
+   def Open( self, file ):
+      if not self._cxt:
+         self._file = file
+         self._cxt  = MDDirect.DMAOpen( file )
+      return( self._cxt != None )
+
+   ########################
+   # Return True if DMAL2Book; False if DMAL1Cache
+   #
+   # @return True if DMAL2Book; False if DMAL1Cache
+   ########################
+   def IsL2( self ):
+      pf = self._file
+      rc = MDDirect.IsL2( self._cxt )
+      if rc == None:
+         raise MDDirectException( f'Unknown DMA cache file {pf}' )
+      return rc
+
+   ########################
+   # Return list of [ Svc, Tkr ] tuples in the DMA
+   #
+   # @return [ [ Svc1, Tkr1 ], [ Svc2, Tkr2 ], ... ]
+   ########################
+   def GetTickers( self ):
+      return MDDirect.DMAGetTickers( self._cxt )
+
+   ########################
+   # Snap DMA data for ( svc, tkr )
+   #
+   # @param svc : Service Name
+   # @param tkr : Ticker Name
+   # @return rtEdgeData populated with data if found; None if not found
+   #
+   # @see rtEdgeData
+   ########################
+   def Snap( self, svc, tkr ):
+      blob = MDDirect.DMASnap( self._cxt, svc, tkr )
+      return self._Build( blob )
+
+   ########################
+   # Snap ALL DMA data
+   #
+   # @return [ rtEdgeData1, rtEdgeData2, ... ]
+   ########################
+   def SnapAll( self ):
+      #
+      # [ blob1, blob2, ... ]
+      #
+      blobDB = MDDirect.DMASnapAll( self._cxt )
+      if not blobDB:
+         return None
+      return [ self._Build_rtEdgeData( blob ) for blob in blobDB ]
+
+   ########################
+   # Close read-only DMA file
+   #
+   # @see Open()
+   ########################
+   def Close( self ):
+      if self._cxt:
+         MDDirect.DMAClose( self._cxt )
+      self._cxt = None
+
+   """ ############## (private) Helpers  ############## """
+## \cond
+   ########################
+   # Marshall PyList blob from MDDirect pyd into rtEdgeData or MDDBook
+   #
+   # @param blob - Blob list from MDDirect pyd; blob[0] = L1
+   # @return rtEdgeData or MDDBook populated with data
+   #
+   # @see rtEdgeData
+   # @see MDDBook
+   ########################
+   def _Build( self, blob ):
+      rc = None
+      if blob:
+         bL1 = blob[0]
+         if bL1: rc = self._Build_rtEdgeData( blob[1:] )
+         else:   rc = MDDBook( blob[1:] )
+      return rc
+
+   ########################
+   # Marshall PyList blob from MDDirect pyd into rtEdgeData 
+   #
+   # @param blob : [ tUpd, nUpd, Svc, Tkr, fld1, fld2, ... ]
+   # @return rtEdgeData populated with data
+   ########################
+   def _Build_rtEdgeData( self, blob ):
+      #
+      # blob = [ True, tUpd, nUpd, Svc, Tkr, fld1, fld2, ... ]
+      #          where fldN = [ fidN, valN, tyN ]
+      #
+      msg        = rtEdgeData( self._schema )
+      msg._tUpd  = blob[0]
+##      msg._tDead = blob[1]
+      svc        = blob[2]
+      tkr        = blob[3]
+      flds       = blob[4:]
+      return msg._SetData( svc, tkr, None, flds, True )
+
+## \endcond
+
+""" class DMA """
+
+
+## \cond
+######################################
+#                                    #
+#           D M A B o o k            #
+#                                    #
+######################################
+## \endcond
+## @class DMABook
+#
+# DMA Depth of Book from DMAL2Book bridge
+#
+# Member | Description
+# --- | ---
+# _svc | Channel (Service) Name
+# _tkr | Ticker Name
+# _tUpd | Book Update time in Unix Time
+# _nUpd | Number of Updates to Book
+# _Bids | [ DMAPrcLvl1, DMAPrcLvl2, ... ]
+# _Asks | [ DMAPrcLvl1, DMAPrcLvl2, ... ]
+#
+# where DMAPrcLvl = [ Price, Size, Time, NumOrd ]
+#
+class DMABook:
+   ########################
+   # Constructor
+   #
+   # @param blob : [ tUpd, nUpd, Svc, Tkr, [ BidLvl1, AskLvl1 ], ... ]
+   ########################
+   def __init__( self, blob ):
+      self._tUpd = blob[0]
+      self._nUpd = blob[1]
+      self._svc  = blob[2]
+      self._tkr  = blob[3]
+      self._Bids = []
+      self._Asks = []
+      #
+      # Price Levels
+      #
+      bdb = self._Bids
+      adb = self._Asks
+      nl  = len( blob ) - 4
+      for i in range( nl ):
+         kv   = blob[4+i]
+         bLvl = kv[0]
+         aLvl = kv[1]
+         bdb += [ bLvl ]
+         adb += [ aLvl ]
+      return
+
+   """ ############## Operations ############## """
+
+   ########################
+   # Return string'ified Book Dump
+   #
+   # @return string'ified Book Dump
+   ########################
+   def Dump ( self ):
+      nl  = min( len( self._Bids ), len( self._Asks ) ) 
+      rc  = [  '   Bid Time BidSz Bid Prc | Ask Prc AskSz Ask Time',
+               '   -------- ----- ------- | ------- ----- --------',
+            ]
+      for i in range( nl ):
+         b   = self._Bids[i]  ## [ Price, Size, Time, NumOrd ]
+         a   = self._Asks[i]
+         s   = '   '
+         s  += pDateTimeUs( b[2] )[11:19]
+         s  += ' '
+         s  += '%5d ' % int( b[1] )
+         s  += '%7.3f ' % b[0]
+         s  += '| '
+         s  += '%7.3f ' % a[0]
+         s  += '%5d ' % int( a[1] )
+         s  += pDateTimeUs( a[2] )[11:19]
+         rc += [ s ]
+      return '\n'.join( rc )
+
+""" class DMABook """
+
 
 ## \cond
 ######################################
