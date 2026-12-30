@@ -15,8 +15,9 @@
 *     14 AUG 2023 jcs  Build 10: Field.Value() : mddFld_undef = _MDDPY_NONE
 *     20 SEP 2023 jcs  Build 11: mdd_PyList_PackX()
 *     17 OCT 2023 jcs  Build 12: No mo Book
+*     28 DEC 2026 jcs  Build 80: ZB : Handle mddFld_string err in Field.GetValue 
 *
-*  (c) 1994-2023, Gatea, Ltd.
+*  (c) 1994-2026, Gatea, Ltd.
 ******************************************************************************/
 #include <MDDirect.h>
 
@@ -118,7 +119,7 @@ PyObject *Field::GetValue( int &ty )
    mddField &f = _fld;
    mddValue &v = f._val;
    mddBuf   &b = v._buf;
-   PyObject *py;
+   PyObject *py, *pyTy, *tb;
    double    r64;
    int       ymd;
 
@@ -130,7 +131,10 @@ PyObject *Field::GetValue( int &ty )
       case mddFld_undef:
          return _PyReturn( Py_None );
       case mddFld_string:
-         py = PyString_FromString( data() );
+         if ( !(py=PyString_FromString( data() )) ) {
+            ::PyErr_Fetch( &pyTy, &py, &tb );
+            ::PyErr_Clear();
+         }
          ty = _MDDPY_STR;
          break;
       case mddFld_int8:

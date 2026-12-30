@@ -28,7 +28,7 @@
 *      9 SEP 2024 jcs  Build 73: LVCStatMon.hpp
 *      7 NOV 2024 jcs  Build 74: ioctl_setRawLog
 *     19 FEB 2025 jcs  Build 75: rtEdge_ClockNs()
-*      5 DEC 2026 jcs  Build 80: DMAL1
+*     30 DEC 2026 jcs  Build 80: DMA
 *
 *  (c) 1994-2026, Gatea Ltd.
 ******************************************************************************/
@@ -109,6 +109,8 @@ typedef long CDB_Context;
 typedef long Cockpit_Context;
 /** \brief The context number of an initialized OS Thread */
 typedef long Thread_Context;
+/** \brief Max DMAL2 Price Levels */
+#define _MAX_DMA_PRCLVL 25
 
 /************************
  * libmddWire.h
@@ -918,6 +920,8 @@ typedef struct
    double    _Size;
    /** \brief Update time in nanos since Epoch */
    u_int64_t _TimeNs;
+   /** \brief Num Orders at Price Level */
+   int       _NumOrd;
 
 } DMAPrcLvl;
 
@@ -941,6 +945,8 @@ typedef struct {
    u_int32_t   _dbIdx;
    /** \brief DB record age - Time of last update */
    double      _dAge;
+   /** \brief Last Update Time - Nanos since Epoch */
+   u_int64_t   _tUpd;
    /** \brief Number of updates received */
    int         _nUpd;
    /** \brief Number of quote updates received */
@@ -969,6 +975,27 @@ typedef struct {
    double      _dSnap;
 } DMAL1Data;
 
+/**
+ * \struct DMAL2Stats
+ * \brief Current stats for a single book from the (Direct Exchange) DMAL2Book
+ */
+typedef struct {
+   /** \brief Last Update Time - Nanos since Epoch */
+   u_int64_t   _tUpd;
+   /** \brief Number of updates to Book */
+   int         _nUpd;
+   /** \brief Number of trade updates received */
+   int         _nTrd;
+   /** \brief Number of Bid updates to Book */
+   int         _nBidUpd;
+   /** \brief Number of Ask updates to Book */
+   int         _nAskUpd;
+   /** \brief Number of Inserts to Book */
+   int         _nIns;
+   /** \brief Number of Deletes to Book */
+   int         _nDel;
+} DMAL2Stats;
+
 /** 
  * \struct DMAL2Data
  * \brief Current (volatile) data for a single ticker from the DMAL2Book
@@ -987,12 +1014,14 @@ typedef struct {
    int         _nPrcLvl;
    /** \brief d/b Index */
    u_int32_t   _dbIdx;
+   /** \brief Book Stats */
+   DMAL2Stats  _stats;
    /** \brief DB record age - Time of last update */
    double      _dAge;
-   /** \brief Top 10 Bids - TODO : Elastic */
-   DMAPrcLvl   _Bids[10];
-   /** \brief Top 10 Asks - TODO : Elastic */
-   DMAPrcLvl   _Asks[10];
+   /** \brief Up to Top _MAX_DMA_PRCLVL Bids - TODO : Elastic */
+   DMAPrcLvl   _Bids[_MAX_DMA_PRCLVL];
+   /** \brief Up to Top _MAX_DMA_PRCLVL Asks - TODO : Elastic */
+   DMAPrcLvl   _Asks[_MAX_DMA_PRCLVL];
    /** \brief Latest Update Time in nanos */
    u_int64_t   _TimeNs;
    /** \brief Time required to snap */

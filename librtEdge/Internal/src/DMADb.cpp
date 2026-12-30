@@ -5,6 +5,7 @@
 *
 *  REVISION HISTORY:
 *      5 DEC 2026 jcs  Created.
+*     30 DEC 2026 jcs  Build 80: BookStats
 *
 *  (c) 1994-2026, Gatea Ltd.
 ******************************************************************************/
@@ -245,12 +246,13 @@ static DMAPrcLvl _dma2mdd( dmaPrcLvl d )
    m._Price  = p._bDouble ? p._dPrice : _prc2dbl( p );
    m._Size   = d._size;
    m._TimeNs = t._tExch;
+   m._NumOrd = d._nOrd;
    return m;
 }
 
 ::DMAL2Data DMADb::CopyL2Item( L2FileRec &r )
 {
-   DMADbHdr   &h = db();
+   DMADbHdr   &h  = db();
    ::DMAL2Data d;
    DMAPrcLvl   b, a;
    dmaPrcLvl  *bdb, *adb;
@@ -262,9 +264,10 @@ static DMAPrcLvl _dma2mdd( dmaPrcLvl d )
    d._pChan    = h._dma[nc]._name;
    d._pTkr     = r._Symbol;
    d._tCreate  = r._tCreate;
+   d._stats    = CopyL2Stats( r._stats );
    d._MktCtr   = r._MktCtr;
    d._dbIdx    = r._dbIdx;
-   d._nPrcLvl  = r._nPrcLvl;
+   d._nPrcLvl  = gmin( r._nPrcLvl, _MAX_DMA_PRCLVL );
    /*
     * Elastic in File; TOOD : Elastic in DMAL2Data
     */
@@ -282,6 +285,20 @@ static DMAPrcLvl _dma2mdd( dmaPrcLvl d )
    }
    d._dAge     = 0.0; // TODO : dNow() - d._TimeNs
    return d;
+}
+
+::DMAL2Stats DMADb::CopyL2Stats( BookStats &bk )
+{
+   ::DMAL2Stats st;
+
+   st._tUpd    = bk._tUpd;
+   st._nUpd    = bk._nUpd;
+   st._nTrd    = bk._nTrd;
+   st._nBidUpd = bk._nBidUpd;
+   st._nAskUpd = bk._nAskUpd;
+   st._nIns    = bk._nIns;
+   st._nDel    = bk._nDel;
+   return st;
 }
 
 

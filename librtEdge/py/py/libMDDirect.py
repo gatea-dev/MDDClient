@@ -34,8 +34,9 @@
 #      8 JUL 2025 jcs  Build 77: rtEdgePublisher; Publish( ..., bImg ); ChartDB
 #      9 NOV 2025 jcs  Build 77: IsValid()
 #      2 APR 2026 jcs  Build 78: PYRT_BUILD
+#     30 MAY 2026 jcs  Build 80: DMA / LVC String exception handling
 #
-#  (c) 1994-2025, Gatea Ltd.
+#  (c) 1994-2026, Gatea Ltd.
 #################################################################
 import gc, math, os, sys, time, threading
 import mmap, struct

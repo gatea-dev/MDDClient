@@ -20,7 +20,8 @@
 #define _DMA_SIG_001   "DMACache 001"
 #define _DMA_SIG_002   "DMACache 002" // DMADbHdr._bL2
 #define _DMA_SIG_003   "DMACache 003" // Packed libDMA
-#define _DMA_SIG_CUR   _DMA_SIG_003
+#define _DMA_SIG_004   "DMACache 004" // BookStats
+#define _DMA_SIG_CUR   _DMA_SIG_004
 
 namespace RTEDGE_PRIVATE
 {
@@ -111,7 +112,7 @@ public:
 
 
 //////////////////////
-// Cached Record
+// L1 Cached Record
 //////////////////////
 class L1FileRec
 {
@@ -145,8 +146,25 @@ public:
 
 }; // L1FileRec
 
+
+///////////////////////////////
+// Book Stats
+///////////////////////////////
+class BookStats
+{
+public:
+   u_int64_t _tUpd;
+   int       _nUpd;
+   int       _nTrd;
+   int       _nBidUpd;
+   int       _nAskUpd;
+   int       _nIns;
+   int       _nDel;
+
+}; // class BookStats
+
 //////////////////////
-// Cached Record
+// L2 Cached Record
 //////////////////////
 class L2FileRec
 {
@@ -162,6 +180,7 @@ public:
    u_int32_t      _ChanID;
    u_int64_t      _SecID;
    u_int64_t      _tCreate;
+   BookStats      _stats;
 // dmaPrcLvl      _Bids[_nPrcLvl];
 // dmaPrcLvl      _Asks[_nPrcLvl];
 
@@ -228,10 +247,11 @@ public:
 
 	// L2 Access
 
-	L2FileRec  *L2( int dbIdx=0 );
-	size_t      L2RecSz();
-	::DMAL2Data GetL2Item( const char *, const char * );
-	::DMAL2Data CopyL2Item( L2FileRec & );
+	L2FileRec   *L2( int dbIdx=0 );
+	size_t       L2RecSz();
+	::DMAL2Data  GetL2Item( const char *, const char * );
+	::DMAL2Data  CopyL2Item( L2FileRec & );
+	::DMAL2Stats CopyL2Stats( BookStats & );
 
 	// Helpers
 private:

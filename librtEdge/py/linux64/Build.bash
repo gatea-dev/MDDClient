@@ -1,6 +1,6 @@
 #!/bin/bash
 
-PYTHON=python
+PYTHON=python3
 if [ -n "${1}" ]; then
    PYTHON=python3
 fi

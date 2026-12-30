@@ -50,15 +50,18 @@ Features To Add
  *
  * ### Build 80 26-12-xx
  *
+ * -# ZB : Handle mddFld_string err in Field.GetValue
+ *    - PyErr_Fetch / PyErr_Clear
+ *
  * -# TODO - Rename to libMDDirect
  *    - Python already done ...
  *    - namespace MDD in C/C++
  *
  * -# Update.AddFieldAsUnixTime( u_int64_t tNano )
  *
- * -# DMAL1Cache:
+ * -# DMAL1Cache / DMAL2Book:
  *    - DMAData, DMA_Context, etc.
- *    - DMAL1_Initialize(), DMAL1_ViewAll(), etc.
+ *    - DMA_Initialize(), DMA_ViewAll(), etc.
  *
  * -# TREPBridge core : ~Pump : Do not delete the (one) Socket
  *    #6  RTEDGE_PRIVATE::Socket::~Socket at Internal/src/Socket.cpp:167
@@ -74,7 +77,7 @@ Features To Add
  * ### Build 79 26-06-11
  *
  * -# Sloppy Mutex._cnt
- *    - ::int64_t Mutex._cnt
+ *    - int64_t Mutex._cnt
  *    - Mutex.Lock() like GFC2 : _tid, etc
  *
  * -# Double check synchronized access to PubChannel._out:
@@ -170,7 +173,7 @@ Features To Add
  *    - cpp/LVCMon.cpp
  *
  * -# Gracefully handle shit message:
- *    - ::mddSub_ParseHdr() 0 return = Disconnect 
+ *    - mddSub_ParseHdr() 0 return = Disconnect 
  *
  *
  * ### Build 72 24-06-30
@@ -309,7 +312,7 @@ Features To Add
  *
  * ### Build 64 23-09-13
  *
- * -# Subscribe : Allow -h <hostname>
+ * -# Subscribe : Allow -h \<hostname\>
  *    - Default port : 9998
  *
  * -# doxygen OnData() : rtEdgeData is volatile : Only good for life of the call
@@ -382,7 +385,7 @@ Features To Add
  * -# LVCDump :
  *    - MEM
  *    - -threads (implies MEM)
- *    - <ENTER> to terminate
+ *    - \<ENTER\> to terminate
  * 
  * -# static rtEdge.GetCurrentThreadID()
  *

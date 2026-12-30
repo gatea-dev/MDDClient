@@ -17,8 +17,9 @@
 *     20 SEP 2023 jcs  Build 11: mdd_PyList_PackX()
 *     17 OCT 2023 jcs  Build 12: No mo Book
 *      8 JUL 2025 jcs  Build 77: PubChannel.h; ChartDbSvr.h
+*     30 DEC 2026 jcs  Build 80: DMA
 *
-*  (c) 1994-2025, Gatea, Ltd.
+*  (c) 1994-2026, Gatea, Ltd.
 ******************************************************************************/
 #ifndef _MDDPY_PYTHON_H
 #define _MDDPY_PYTHON_H
@@ -175,6 +176,7 @@ typedef LocklessFifo<Update>       UpdateFifo;
 #include <ChartDbSvr.h>
 #include <EventPump.h>
 #include <RecCache.h>
+#include <DMA.h>
 #include <LVC.h>
 #include <LVCAdmin.h>
 #include <Stats.h>

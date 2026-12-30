@@ -18,8 +18,9 @@
 *     17 OCT 2023 jcs  Build 12: No mo Book
 *      5 FEB 2025 jcs  Build 13: 3.11
 *      8 JUL 2025 jcs  Build 77: PubChannel; Publish( .., bImg ); ChartDbSvr
+*     30 DEC 2026 jcs  Build 80: DMA
 *
-*  (c) 1994-2025, Gatea, Ltd.
+*  (c) 1994-2026, Gatea, Ltd.
 ******************************************************************************/
 #include <MDDirect.h>
 
@@ -39,12 +40,14 @@ PyMethodDef *_pMethods = (PyMethodDef *)0;
 typedef hash_map<int, MDDpyChartDB *>  PyChartMap;
 typedef hash_map<int, MDDpySubChan *>  PySubChanMap;
 typedef hash_map<int, MDDpyPubChan *>  PyPubChanMap;
+typedef hash_map<int, MDDpyDMA *>      PyDMAMap;
 typedef hash_map<int, MDDpyLVC *>      PyLVCMap;
 typedef hash_map<int, MDDpyLVCAdmin *> PyLVCAdminMap;
 
 static PyChartMap    _cdbMap;
 static PySubChanMap  _subMap;
 static PyPubChanMap  _pubMap;
+static PyDMAMap      _dmaMap;
 static PyLVCMap      _lvcMap;
 static PyLVCAdminMap _admMap;
 
@@ -79,6 +82,17 @@ static MDDpyPubChan *_GetPub( int cxt )
    it = pdb.find( cxt );
    ch = ( it != pdb.end() ) ? (*it).second : (MDDpyPubChan *)0;
    return ch;
+}
+
+static MDDpyDMA *_GetDMA( int cxt )
+{
+   PyDMAMap          &ldb = _dmaMap;
+   PyDMAMap::iterator it;
+   MDDpyDMA          *dma;
+
+   it = ldb.find( cxt );
+   dma = ( it != ldb.end() ) ? (*it).second : (MDDpyDMA *)0;
+   return dma;
 }
 
 static MDDpyLVC *_GetLVC( int cxt )
@@ -134,6 +148,21 @@ static bool _DelPub( int cxt )
       pdb.erase( it );
       ch->Stop();
       delete ch;
+      return true;
+   }
+   return false;
+}
+
+static bool _DelDMA( int cxt )
+{
+   PyDMAMap          &ldb = _dmaMap;
+   PyDMAMap::iterator it;
+   MDDpyDMA          *dma;
+
+   if ( (it=ldb.find( cxt )) != ldb.end() ) {
+      dma = (*it).second;
+      ldb.erase( it );
+      delete dma;
       return true;
    }
    return false;
@@ -496,6 +525,85 @@ static PyObject *Protocol( PyObject *self, PyObject *args )
 
 
 ////////////////////////////
+// Direct Market Access (DMA)
+////////////////////////////
+static PyObject *DMAOpen( PyObject *self, PyObject *args )
+{
+   MDDpyDMA   *dma;
+   const char *file;
+   int         cxt;
+
+   // Usage : DMAOpen( './DB/DMAL1Cache.db' )
+
+   if ( !PyArg_ParseTuple( args, "s", &file ) )
+      return _PyReturn( Py_None );
+
+   // MD-Direct DMA
+
+   dma          = new MDDpyDMA( file );
+   cxt          = dma->cxt();
+   _dmaMap[cxt] = dma;
+   return PyInt_FromLong( cxt );
+}
+
+static PyObject *DMAGetTkrs( PyObject *self, PyObject *args )
+{
+   MDDpyDMA *lvc;
+   int       cxt;
+
+   // Usage : DMAGetTickers( cxt )
+
+   if ( !PyArg_ParseTuple( args, "i", &cxt ) )
+      return _PyReturn( Py_None );
+   if ( (lvc=_GetDMA( cxt )) )
+      return lvc->PyGetTickers();
+   return _PyReturn( Py_None );
+}
+
+static PyObject *DMASnap( PyObject *self, PyObject *args )
+{
+   MDDpyDMA   *lvc;
+   const char *svc, *tkr;
+   int         cxt;
+
+   // Usage : DMASnap( cxt, svc, tkr )
+
+   if ( !PyArg_ParseTuple( args, "iss", &cxt, &svc, &tkr ) )
+      return _PyReturn( Py_None );
+   if ( (lvc=_GetDMA( cxt )) )
+      return lvc->PySnap( svc, tkr );
+   return _PyReturn( Py_None );
+}
+
+static PyObject *DMASnapAll( PyObject *self, PyObject *args )
+{
+   MDDpyDMA   *lvc;
+   int         cxt;
+
+   // Usage : DMASnapAll( cxt )
+
+   if ( !PyArg_ParseTuple( args, "i", &cxt ) )
+      return _PyReturn( Py_None );
+   if ( (lvc=_GetDMA( cxt )) )
+      return lvc->PySnapAll();
+   return _PyReturn( Py_None );
+}
+
+static PyObject *DMAClose( PyObject *self, PyObject *args )
+{
+   int  cxt;
+   bool rc;
+
+   // Usage : DMAClose( cxt )
+
+   if ( !PyArg_ParseTuple( args, "i", &cxt ) )
+      return _PyReturn( Py_False );
+   rc = _DelDMA( cxt );
+   return _PyReturn( rc ? Py_True : Py_False );
+}
+
+
+////////////////////////////
 // Last Value Cache (LVC)
 ////////////////////////////
 static PyObject *LVCOpen( PyObject *self, PyObject *args )
@@ -803,7 +911,6 @@ static PyObject *LVCAdmClose( PyObject *self, PyObject *args )
    rc = _DelLVCAdmin( cxt );
    return _PyReturn( rc ? Py_True : Py_False );
 }
-
 
 ////////////////////////////
 // ChartDbSvr
@@ -1139,6 +1246,14 @@ static PyMethodDef EdgeMethods[] =
     { "PubError",      PubError, _PY_ARGS, "Publish Error" },
     { "PubRead",       PubRead,  _PY_ARGS, "Read MDD update - Publish." },
     { "PubStop",       PubStop,  _PY_ARGS, "MDD Disconnect - Publish" },
+    /*
+     * Direct Market Access (DMA)
+     */
+    { "DMAOpen",       DMAOpen,    _PY_ARGS, "Open DMA File" },
+    { "DMAGetTickers", DMAGetTkrs, _PY_ARGS, "Get All Tickers from DMA" },
+    { "DMASnap",       DMASnap,    _PY_ARGS, "Snap from DMA File" },
+    { "DMASnapAll",    DMASnapAll, _PY_ARGS, "Snap All Tickers from DMA File" },
+    { "DMAClose",      DMAClose,   _PY_ARGS, "Close DMA File" },
     /*
      * Last Value Cache (LVC)
      */

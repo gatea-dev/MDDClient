@@ -30,6 +30,14 @@ Features To Add
  * ## Change Log
  *
  *
+ * ### Build 80  26-12-xx
+ *
+ * -# ZB : Handle mddFld_string err in Field.GetValue  
+ *    - PyErr_Fetch / PyErr_Clear
+ *
+ * -# DMA
+ * 
+ *
  * ### Build 14  25-02-05
  *
  * -# class EdgMon
