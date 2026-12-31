@@ -77,6 +77,8 @@ _CPP_END
  */
 
 #ifdef WIN32
+typedef unsigned char u_int8_t;
+typedef unsigned int  u_int32_t;
 #define EDGAPI __stdcall
 #if !defined(__MINGW32__)
 #pragma warning(disable:4018)
