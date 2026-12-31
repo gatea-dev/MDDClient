@@ -46,16 +46,26 @@ static const char *HMS( u_int64_t tNano, std::string &s )
    return s.data();
 }
 
+static const char *HMSms( u_int64_t tNano, std::string &s )
+{
+   const char *ps = rtEdge::pDateTimeUs( s, _NANOs * tNano );
+
+   s.assign( ps+11, 12 );
+   return s.data();
+}
+
 static void _DumpBook( Message *msg )
 {
    DMAL2Data  &l2  = msg->L2();
+   DMAL2Stats &bs  = l2._stats;
    DMAPrcLvl   b, a;
    std::string tv;
    char       *cp, bp[K];
 
-   printf( "[%06d] ( %s, %s )\n", l2._dbIdx, l2._pChan, l2._pTkr );
-   printf( "   Bid Time BidSz Bid Prc | Ask Prc AskSz Ask Time\n" );
-   printf( "   -------- ----- ------- | ------- ----- --------\n" );
+   printf( "[%06d] ( %s, %s )", l2._dbIdx, l2._pChan, l2._pTkr );
+   printf( "; nUpd=%d; tUpd=%s\n", bs._nUpd, HMSms( bs._tUpd, tv ) );
+   printf( "   nOrd Bid Time BidSz Bid Prc | Ask Prc AskSz Ask Time nOrd\n" );
+   printf( "   ---- -------- ----- ------- | ------- ----- -------- ----\n" );
    for ( int i=0; i<10; i++ ) {
       b = l2._Bids[i];
       a = l2._Asks[i];
@@ -63,6 +73,7 @@ static void _DumpBook( Message *msg )
          break;
       cp  = bp;
       cp += sprintf( cp, "   " );
+      cp += sprintf( cp, "%4d ", b._NumOrd );
       cp += sprintf( cp, HMS( b._TimeNs, tv ) );
       cp += sprintf( cp, " " );
       cp += sprintf( cp, "%5d ", (int)b._Size );
@@ -71,6 +82,8 @@ static void _DumpBook( Message *msg )
       cp += sprintf( cp, "%7.3f ", a._Price );
       cp += sprintf( cp, "%5d ", (int)a._Size );
       cp += sprintf( cp, HMS( a._TimeNs, tv ) );
+      cp += sprintf( cp, " " );
+      cp += sprintf( cp, "%4d ", a._NumOrd );
       cp += sprintf( cp, "\n" ); 
       printf( bp );
    }

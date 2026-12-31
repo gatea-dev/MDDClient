@@ -74,11 +74,13 @@ PyObject *MDDpyDMA::PySnapAll()
    PyObject          *py;
    size_t             i, nm;
 
+   // [ dSnap, [ data1, data2, ... ] ]
+
    if ( !(nm=mdb.size()) )
       return _PyReturn( Py_None );
    py = ::PyList_New( nm );
    for ( i=0; i<nm; ::PyList_SetItem( py, i, _mdd2py( *mdb[i] ) ), i++ );
-   return py;
+   return ::mdd_PyList_Pack2( PyFloat_FromDouble( la.dSnap() ), py );
 }
 
 

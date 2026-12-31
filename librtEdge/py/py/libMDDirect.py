@@ -1497,14 +1497,16 @@ class rtEdgePublisher( threading.Thread ):
 # --- | ---
 # _cxt | DMA Context from MDDirect library
 # _file | Shared memory filename
+# _dSnap | SnapAll() latency
 #
 class DMA:
    ########################
    # Constructor
    ########################
    def __init__( self ):
-      self._cxt  = None
-      self._file = None
+      self._cxt   = None
+      self._file  = None
+      self._dDnap = None
 
    ########################
    # Destructor : Called at garbage collection time 
@@ -1513,6 +1515,17 @@ class DMA:
    ########################
    def __del__( self ):
       self.Close()
+
+   """ ############## Access ############## """
+
+   ########################
+   # Return Snap Time from last SnapAll()
+   #
+   # @return Snap Time from last SnapAll()
+   # @see SnapAll()
+   ########################
+   def dSnap( self ):
+      return self._dSnap
 
    """ ############## API ############## """
 
@@ -1535,7 +1548,7 @@ class DMA:
    ########################
    def IsL2( self ):
       pf = self._file
-      rc = MDDirect.IsL2( self._cxt )
+      rc = MDDirect.DMAIsL2( self._cxt )
       if rc == None:
          raise MDDirectException( f'Unknown DMA cache file {pf}' )
       return rc
@@ -1568,12 +1581,13 @@ class DMA:
    ########################
    def SnapAll( self ):
       #
-      # [ blob1, blob2, ... ]
+      # [ dSnap, [ blob1, blob2, ... ] ]
       #
       blobDB = MDDirect.DMASnapAll( self._cxt )
       if not blobDB:
          return None
-      return [ self._Build_rtEdgeData( blob ) for blob in blobDB ]
+      self._dSnap = blobDB[0]
+      return [ self._Build( blob ) for blob in blobDB[1:] ]
 
    ########################
    # Close read-only DMA file
@@ -1588,20 +1602,20 @@ class DMA:
    """ ############## (private) Helpers  ############## """
 ## \cond
    ########################
-   # Marshall PyList blob from MDDirect pyd into rtEdgeData or MDDBook
+   # Marshall PyList blob from MDDirect pyd into rtEdgeData or DMABook
    #
    # @param blob - Blob list from MDDirect pyd; blob[0] = L1
-   # @return rtEdgeData or MDDBook populated with data
+   # @return rtEdgeData or DMABook populated with data
    #
    # @see rtEdgeData
-   # @see MDDBook
+   # @see DMABook
    ########################
    def _Build( self, blob ):
       rc = None
       if blob:
          bL1 = blob[0]
          if bL1: rc = self._Build_rtEdgeData( blob[1:] )
-         else:   rc = MDDBook( blob[1:] )
+         else:   rc = DMABook( blob[1:] )
       return rc
 
    ########################
@@ -1685,22 +1699,30 @@ class DMABook:
    # @return string'ified Book Dump
    ########################
    def Dump ( self ):
-      nl  = min( len( self._Bids ), len( self._Asks ) ) 
-      rc  = [  '   Bid Time BidSz Bid Prc | Ask Prc AskSz Ask Time',
-               '   -------- ----- ------- | ------- ----- --------',
+      svc = self._svc
+      tkr = self._tkr
+      tu  = DateTimeUs( self._tUpd )[11:23]
+      nu  = self._nUpd
+      rc  = [ f'( {svc},{tkr} ) tUpd={tu}; nUpd={nu}',
+               '   nOrd Bid Time BidSz Bid Prc | Ask Prc AskSz Ask Time nOrd',
+               '   ---- -------- ----- ------- | ------- ----- -------- ----',
             ]
+      nl  = min( len( self._Bids ), len( self._Asks ) ) 
       for i in range( nl ):
          b   = self._Bids[i]  ## [ Price, Size, Time, NumOrd ]
          a   = self._Asks[i]
          s   = '   '
-         s  += pDateTimeUs( b[2] )[11:19]
+         s  += '%4d ' % int( b[3] )
+         s  += DateTimeUs( b[2] )[11:19]
          s  += ' '
          s  += '%5d ' % int( b[1] )
          s  += '%7.3f ' % b[0]
          s  += '| '
          s  += '%7.3f ' % a[0]
          s  += '%5d ' % int( a[1] )
-         s  += pDateTimeUs( a[2] )[11:19]
+         s  += DateTimeUs( a[2] )[11:19]
+         s  += ' '
+         s  += '%4d ' % int( a[3] )
          rc += [ s ]
       return '\n'.join( rc )
 
