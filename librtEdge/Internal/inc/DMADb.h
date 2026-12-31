@@ -5,7 +5,7 @@
 *
 *  REVISION HISTORY:
 *      5 DEC 2026 jcs  Created.
-*     21 DEC 2026 jcs  Build 80: L1FileRec._OHLC
+*     31 DEC 2026 jcs  Build 80: L1FileRec._OHLC
 *
 *  (c) 1994-2026, Gatea Ltd.
 ******************************************************************************/
@@ -110,6 +110,15 @@ public:
 
 }; // class DMAL2DbHdr
 
+class L1PrcLvl
+{
+public:
+   double    _Price;
+   double    _Size;
+   u_int64_t _TimeNs;
+
+}; // L1PrcLvl
+
 
 //////////////////////
 // L1 Cached Record
@@ -127,16 +136,17 @@ public:
    u_int32_t _ChanID;
    u_int64_t _SecID;
    u_int64_t _tCreate;
+   u_int64_t _tUpd;
    /*
     * Run-Time
     */
-   ::DMAPrcLvl _Last;
-   ::DMAPrcLvl _Open;
-   ::DMAPrcLvl _High;
-   ::DMAPrcLvl _Low;
-   ::DMAPrcLvl _Close;
-   ::DMAPrcLvl _Bid;
-   ::DMAPrcLvl _Ask;
+   L1PrcLvl    _Last;
+   L1PrcLvl    _Open;
+   L1PrcLvl    _High;
+   L1PrcLvl    _Low;
+   L1PrcLvl    _Close;
+   L1PrcLvl    _Bid;
+   L1PrcLvl    _Ask;
    int         _NumQte;
    int         _NumTrd;
    int         _NumUpd;
@@ -244,6 +254,7 @@ public:
 	L1FileRec  *L1();
 	::DMAL1Data GetL1Item( const char *, const char * );
 	::DMAL1Data CopyL1Item( L1FileRec & );
+	::DMAPrcLvl CopyL1PrcLvl( L1PrcLvl & );
 
 	// L2 Access
 

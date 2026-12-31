@@ -133,21 +133,33 @@ L1FileRec *DMADb::L1()
    d._pChan    = h._dma[nc]._name;
    d._pTkr     = r._Symbol;
    d._tCreate  = r._tCreate;
+   d._tUpd     = r._tUpd;
    d._MktCtr   = r._MktCtr;
    d._dbIdx    = r._dbIdx;
    d._dAge     = 0.0; // TODO : dNow() - tNs
    d._nUpd     = r._NumUpd;
    d._nQte     = r._NumQte;
    d._nTrd     = r._NumTrd;
-   d._Last     = r._Last;
-   d._Open     = r._Open;
-   d._High     = r._High;
-   d._Low      = r._Low;
-   d._Close    = r._Close;
-   d._Bid      = r._Bid;
-   d._Ask      = r._Ask;
+   d._Last     = CopyL1PrcLvl( r._Last );
+   d._Open     = CopyL1PrcLvl( r._Open );
+   d._High     = CopyL1PrcLvl( r._High );
+   d._Low      = CopyL1PrcLvl( r._Low );
+   d._Close    = CopyL1PrcLvl( r._Close );
+   d._Bid      = CopyL1PrcLvl( r._Bid );
+   d._Ask      = CopyL1PrcLvl( r._Ask );
    d._AcVol    = r._AcVol;
    d._Turnover = r._TnOvr;
+   return d;
+}
+
+::DMAPrcLvl DMADb::CopyL1PrcLvl( L1PrcLvl &r )
+{
+   ::DMAPrcLvl d;
+
+   d._Price  = r._Price;
+   d._Size   = r._Size;
+   d._TimeNs = r._TimeNs;
+   d._NumOrd = 0;
    return d;
 }
 

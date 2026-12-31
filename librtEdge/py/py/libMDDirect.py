@@ -1497,6 +1497,7 @@ class rtEdgePublisher( threading.Thread ):
 # --- | ---
 # _cxt | DMA Context from MDDirect library
 # _file | Shared memory filename
+# _schema | rtEdgeSchema
 # _dSnap | SnapAll() latency
 #
 class DMA:
@@ -1504,9 +1505,10 @@ class DMA:
    # Constructor
    ########################
    def __init__( self ):
-      self._cxt   = None
-      self._file  = None
-      self._dDnap = None
+      self._cxt    = None
+      self._file   = None
+      self._schema = None
+      self._dSnap  = None
 
    ########################
    # Destructor : Called at garbage collection time 
@@ -1537,8 +1539,9 @@ class DMA:
    ########################
    def Open( self, file ):
       if not self._cxt:
-         self._file = file
-         self._cxt  = MDDirect.DMAOpen( file )
+         self._file   = file
+         self._cxt    = MDDirect.DMAOpen( file )
+         self._schema = rtEdgeSchema( MDDirect.DMASchema( self._cxt ) )
       return( self._cxt != None )
 
    ########################

@@ -130,6 +130,19 @@ extern "C"
 
 #define IOCTL_RTD  0x0001
 
+// Schema Types
+
+#define _MDDPY_INT     1
+#define _MDDPY_DBL     2
+#define _MDDPY_STR     3
+#define _MDDPY_DT      4 // i32 = ( y * 10000) + ( m * 100 ) + d
+#define _MDDPY_TM      5 // r64 = i32 + mikes
+#define _MDDPY_TMSEC   6 // i32 = ( h * 10000) + ( m * 100 ) + s
+#define _MDDPY_INT64   7
+#define _MDDPY_UNXTM   8
+#define _MDDPY_NONE    9
+#define _MDDPY_VECTOR 10
+
 //////////////////////////
 // structs / collections
 //////////////////////////

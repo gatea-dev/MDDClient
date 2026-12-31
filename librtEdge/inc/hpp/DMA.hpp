@@ -223,6 +223,8 @@ public:
 	   _qryMtx(),
 	   _msg( (Message *)0 )
 	{
+	   ::memset( &_l1, 0, sizeof( _l1 ) );
+	   ::memset( &_l2, 0, sizeof( _l2 ) );
 	   _cxt = ::DMADb_Initialize( pFile );
 	   _msg = new Message( _cxt, true );
 	}
@@ -293,13 +295,12 @@ public:
 	 */
 	Message *L1Snap( const char *chan, const char *tkr )
 	{
-	   DMAL1Data l1;
-	   Message  *rtn;
+	   Message *rtn;
 
-	   l1 = ::DMAL1_Snap( _cxt, chan, tkr );
+	   _l1 = ::DMAL1_Snap( _cxt, chan, tkr );
 	   rtn = (Message *)0;
-	   if ( l1._pTkr )
-	      rtn = &_msg->Set( &l1 );
+	   if ( _l1._pTkr )
+	      rtn = &_msg->Set( &_l1 );
 	   return rtn;
 	}
 
@@ -312,13 +313,12 @@ public:
 	 */
 	Message *L2Snap( const char *chan, const char *tkr )
 	{
-	   DMAL2Data l2;
-	   Message  *rtn;
+	   Message *rtn;
 
-	   l2  = ::DMAL2_Snap( _cxt, chan, tkr );
+	   _l2 = ::DMAL2_Snap( _cxt, chan, tkr );
 	   rtn = (Message *)0;
-	   if ( l2._pTkr )
-	      rtn = &_msg->Set( &l2 );
+	   if ( _l2._pTkr )
+	      rtn = &_msg->Set( &_l2 );
 	   return rtn;
 	}
 
@@ -361,6 +361,8 @@ public:
 private:
 	std::string   _file;
 	DMADb_Context _cxt;
+	DMAL1Data     _l1;
+	DMAL2Data     _l2;
 	Mutex         _qryMtx;
 	Message      *_msg;
 

@@ -23,6 +23,7 @@ public:
 
 	// Operations
 public:
+	PyObject *PySchema();
 	PyObject *PyGetTickers();
 	PyObject *PySnap( const char *, const char * );
 	PyObject *PySnapAll();
@@ -31,6 +32,10 @@ public:
 private:
 	PyObject *_mdd2py( RTEDGE::Message & );
 	PyObject *_mdd2py( RTEDGE::Message &, ::DMAL2Data & );
+	PyObject *_mdd2py( int, const char * );
+	PyObject *_mdd2py( int, double );
+	PyObject *_mdd2py( int, int );
+	PyObject *_mdd2py( int, u_int64_t );
 	PyObject *_mdd2py( DMAPrcLvl & );
 
 };  // class MDDpyDMA

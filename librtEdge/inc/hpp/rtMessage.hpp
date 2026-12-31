@@ -17,7 +17,7 @@
 *     30 OCT 2022 jcs  Build 60: rtFld_vector
 *      6 DEC 2023 jcs  Build 67: volatile GetField()
 *      6 MAR 2026 jcs  Build 78: Dump() : flds / bytes
-*      8 DEC 2026 jcs  Build 80: DMA
+*     30 DEC 2026 jcs  Build 80: DMA - Deep Copy
 *
 *  (c) 1994-2026, Gatea Ltd.
 ******************************************************************************/
