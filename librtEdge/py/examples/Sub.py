@@ -9,8 +9,9 @@
 #      3 FEB 2022 jcs  libMDDirect.NumPyObjects()
 #     14 AUG 2023 jcs  Python 2 / 3
 #     29 SEP 2023 jcs  Tape
+#     19 MAY 2025 jcs  OnIdle
 #
-#  (c) 1994-2023, Gatea Ltd.
+#  (c) 1994-2025, Gatea Ltd.
 #################################################################
 import os, sys, time
 import libMDDirect
@@ -59,6 +60,9 @@ class Sub( libMDDirect.rtEdgeSubscriber ):
       self._nDone += 1
       Log( 'STR-DONE [%d of %d]: %s' % ( self._nDone, self._nSub, sts ) )
 
+   def OnIdle( self ):
+      Log( 'IDLE' )
+
    #################################
    ## Access
    #################################
@@ -75,6 +79,7 @@ if __name__ == "__main__":
    # -h <hostname> -s <service> -t <tickers CSV,file or *>
    #
    argc = len( sys.argv )
+   usr  = sys.argv[0]
    svr  = 'localhost:9998'
    svc  = 'bloomberg'
    tkrs = 'AAPL US EQUITY,IBM US EQUITY'
@@ -92,6 +97,7 @@ if __name__ == "__main__":
       if cmd == '-h':     svr  = val
       elif cmd == '-s':   svc  = val
       elif cmd == '-t':   tkrs = val
+      elif cmd == '-u':   usr  = val
       elif cmd == '-bds': bds  = ( low == 'true' ) or ( low == 'yes' )
    if not os.path.isfile( svr ) and svr.count( ':' ): svr += ':9998'
    try:
@@ -107,7 +113,7 @@ if __name__ == "__main__":
    #
    Log( libMDDirect.Version() )
    sub = Sub( tdb )
-   sub.Start( svr, sys.argv[0], True )
+   sub.Start( svr, usr )
    if bds:
       [ sub.OpenBDS( svc, tkr, 0 ) for tkr in tdb ]
    else:

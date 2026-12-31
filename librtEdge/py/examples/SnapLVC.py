@@ -96,7 +96,9 @@ if __name__ == "__main__":
       Log( hdr )
    if bAll:
       rdb = lvc.SnapAll()
-      print len( rdb )
+      print( len( rdb ) )
+      [ Log( Dump( rtData, fids ) ) for rtData in rdb ]
+      rdb = lvc.SnapAll()
       [ Log( Dump( rtData, fids ) ) for rtData in rdb ]
    else:
       try:
