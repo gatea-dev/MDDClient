@@ -1587,7 +1587,7 @@ class DMA:
       if not blobDB:
          return None
       self._dSnap = blobDB[0]
-      return [ self._Build( blob ) for blob in blobDB[1:] ]
+      return [ self._Build( blob ) for blob in blobDB[1] ]
 
    ########################
    # Close read-only DMA file

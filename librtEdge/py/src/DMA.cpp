@@ -109,7 +109,7 @@ PyObject *MDDpyDMA::_mdd2py( RTEDGE::Message &msg )
    xt  = 5;
    rtn = ::PyList_New( nf+xt );
    fdb = (mddField *)msg.Fields();
-   ::PyList_SetItem( rtn, 0, Py_True );
+   ::PyList_SetItem( rtn, 0, _PyReturn( Py_True ) );
    ::PyList_SetItem( rtn, 1, PyFloat_FromDouble( _NANOs * l1._tUpd ) );
    ::PyList_SetItem( rtn, 2, PyInt_FromLong( l1._nUpd ) );
    ::PyList_SetItem( rtn, 3, PyString_FromString( msg.Service() ) );
@@ -135,7 +135,7 @@ PyObject *MDDpyDMA::_mdd2py( RTEDGE::Message &msg, ::DMAL2Data &l2 )
    xt  = 5;
    nf  = l2._nPrcLvl;
    rtn = ::PyList_New( nf+xt );
-   ::PyList_SetItem( rtn, 0, Py_False );
+   ::PyList_SetItem( rtn, 0, _PyReturn( Py_False ) );
    ::PyList_SetItem( rtn, 1, PyFloat_FromDouble( _NANOs * st._tUpd ) );
    ::PyList_SetItem( rtn, 2, PyInt_FromLong( st._nUpd ) );
    ::PyList_SetItem( rtn, 3, PyString_FromString( msg.Service() ) );
