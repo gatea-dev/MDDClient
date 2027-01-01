@@ -82,23 +82,23 @@ public:
 class DMADbHdr
 {
 public:
-   u_int32_t      _version;
-   u_int32_t      _fileSiz;
-   struct timeval _tStart;
-   char           _sig[64];
-   char           _exe[256];
-   char           _build[256];
-   bool           _bL2;
-   int            _nDMA;
-   int            _nPub;
-   double         _dCpu;
-   u_int64_t      _MemSizeMb;
-   u_int64_t      _MaxRecord;
-   u_int64_t      _NumRecord;
-   int            _pid;
-   ChanStats      _dma[K];
-   ChanStats      _pub[K];
-// <T>            _recs[_MaxRecord];
+   u_int32_t _version;
+   u_int32_t _fileSiz;
+   u_int64_t _tStart;
+   char      _sig[64];
+   char      _exe[256];
+   char      _build[256];
+   bool      _bL2;
+   int       _nDMA;
+   int       _nPub;
+   double    _dCpu;
+   u_int64_t _MemSizeMb;
+   u_int64_t _MaxRecord;
+   u_int64_t _NumRecord;
+   int       _pid;
+   ChanStats _dma[K];
+   ChanStats _pub[K];
+// <T>       _recs[_MaxRecord];
 
 }; // class DMADbHdr
 
